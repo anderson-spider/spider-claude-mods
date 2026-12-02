@@ -15,7 +15,7 @@ The `antigravity-delegate` launcher. Claude Code puts the plugin's `bin/` folder
 
 ## Side Effects
 
-- Writes to stderr only on a load failure; all other effects come from `cli/main.ts`.
+- Writes to stderr only on a load failure; all other effects come from `cli/main.ts`. A rejection of `cli(...)` itself is not caught here (the rejection handler covers only the `import()`), so Node reports it as an unhandled rejection and exits 1.
 
 ## Verification
 

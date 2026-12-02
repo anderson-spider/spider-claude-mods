@@ -48,9 +48,9 @@ The Claude Code hooks module of the sonarqube plugin. `hooks.json` loads only `.
   - `branch` and `pullRequest` are mutually exclusive [input.ts:scope]
   - Values checked against an `allowed` set are matched case-insensitively and upper-cased; a list without one (`metricKeys`) is only trimmed [input.ts:list, input.ts:oneOf, quality.ts:metricKeysOf]
   - `page` must be 1-10000 (default 1) and `pageSize` 1-100 (default 20) [input.ts:paging]
-  - `metricKeys` must hold 1-20 strings [quality.ts:METRIC_KEYS_MAX]
+  - `metricKeys` must hold 1-20 strings [quality.ts:metricKeysOf, quality.ts:METRIC_KEYS_MAX, input.ts:list]
 - Defaults: issues use statuses `OPEN,CONFIRMED,REOPENED`, and hotspots use status `TO_REVIEW` [issues.ts:OPEN_STATUSES, hotspots.ts:hotspots]
-- A missing `projectKey` is read from the nearest `sonar-project.properties`. The search runs from `$.session.cwd()` up to the first folder that holds `.git` (directory or file), or covers only cwd outside a work tree. It uses the last `sonar.projectKey` in the file, read with Java properties rules [project.ts:foldersUp, project.ts:propertyKey, register.tsx:projectIo]
+- A missing `projectKey` is read from the nearest `sonar-project.properties` that yields a non-empty `sonar.projectKey`; a file without one is skipped. The search runs from `$.session.cwd()` up to the first folder that holds `.git` (directory or file), or covers only cwd outside a work tree. It uses the last `sonar.projectKey` in the file, read with Java properties rules [project.ts:findProjectKey, project.ts:foldersUp, project.ts:propertyKey, register.tsx:projectIo]
 - `sonarqube_issue` detects a missing `projectKey` only when `branch` or `pullRequest` is given, always filters on `OPEN_STATUSES`, and answers `{ issue: null }` for a resolved, closed or absent issue [issues.ts:issue]
 - `sonarqube_branches` lists at most `LISTED_MAX` (30) branches and 30 pull requests, main branch first. A pull-request listing that fails with a `SonarError` becomes `{ error }` instead of failing the tool; other errors are rethrown [branches.ts:branches]
 - Rule descriptions are cut at `RULE_TEXT_MAX = 6000` characters [issues.ts:rule]
@@ -62,7 +62,7 @@ The Claude Code hooks module of the sonarqube plugin. `hooks.json` loads only `.
 - Reads the `user`, `project` and `local` settings through `$.settings.read` [register.tsx:accessIo]
 - Reads six environment variables through `$.env.get` [register.tsx:accessIo]
 - Disk reads only: `$.session.cwd()`, `$.fs.exists('<dir>/.git')` and `$.fs.read('<dir>/sonar-project.properties')`. Read errors count as absent [register.tsx:projectIo]
-- Network: HTTPS GET through `$.http.fetch` to the configured base. `sonarqube_branches` makes at most two requests and every other tool at most one. Nothing is written [api.ts:sonar, branches.ts:branches]
+- Network: HTTPS GET through `$.http.fetch` to the configured base. `sonarqube_branches` makes at most two requests and every other tool at most one. Nothing is written [register.tsx:run, api.ts:sonar, branches.ts:branches]
 
 ## Verification
 - Run: `pnpm --filter sonarqube test`, which runs `claude plugin test .` from the plugin folder (and `pnpm --filter sonarqube validate`, `pnpm --filter sonarqube typecheck`)

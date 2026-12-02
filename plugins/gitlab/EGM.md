@@ -6,7 +6,7 @@ The `gitlab` Claude Code plugin. It ships no hooks module: `.mcp.json` starts a 
 
 ## Subdirectories & Boundaries
 
-- server: [./server/EGM.md](./server/EGM.md) - stdio JSON-RPC MCP server with six tools (`gitlab_mr`, `gitlab_mr_comment`, `gitlab_pipeline`, `gitlab_job_log`, `gitlab_label`, `gitlab_user`). It resolves host, token and project from the git remote and the plugin options, refuses credentials that the repository's own settings declare, masks the token in every reply, and calls the GitLab REST API v4.
+- server: [./server/EGM.md](./server/EGM.md) - stdio JSON-RPC MCP server with six tools (`gitlab_mr`, `gitlab_mr_comment`, `gitlab_pipeline`, `gitlab_job_log`, `gitlab_label`, `gitlab_user`). It resolves host, token and project from the git remote and the plugin options, refuses credentials that the repository's own settings declare, masks the token in whatever a tool run answers, and calls the GitLab REST API v4, following up to three redirects to any origin, with the token only on the request's own origin [server/node.ts:nodeFetch]. It runs `git` (remote URL, current branch) and `ssh -G` (SSH alias lookup, no connection) [server/remote.ts:locate, server/remote.ts:currentBranch, server/remote.ts:sshHostname, server/node.ts:nodeDeps].
 - skills/gitlab: [./skills/gitlab/SKILL.md](./skills/gitlab/SKILL.md) - the `gitlab` skill: main-agent guidance for GitLab URLs, MRs, pipelines, jobs and MR comments through this plugin's `mcp__plugin_gitlab_gitlab__*` tools.
 
 ## Verification

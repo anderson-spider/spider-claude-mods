@@ -12,9 +12,9 @@ The Claude Code hooks module of the tailscale plugin. `hooks.json` loads only `.
 - Handlers are `on('tool.call', { tool: 'mcp__tailscale__tailscale_get' | 'mcp__tailscale__tailscale_write' })` [register.tsx:register]
 - Apart from the write tool's `deny`, handlers return `{ result: string }`, plus `isError: true` only on failure; a key refusal returns its `OFF_TEXT` that way [register.tsx:reply, register.tsx:run]
 - Host calls: `$.tool.register`, `$.settings.read({ source })`, `$.env.get('SPIDER_PLUGIN_OPTION_TAILSCALE_API_KEY')` and `$.http.fetch` [register.tsx:register, register.tsx:keyIo, register.tsx:run]
-- `api.ts` exports `BASE = 'https://api.tailscale.com/api/v2'`, `WRITE_METHODS`, `Fetch`, `Request`, `buildUrl`, `forbidden`, `transform`, `buildInit`, `format` and `call` [api.ts:call]
-- `key.ts` exports `ENV_NAME`, `KeyIo`, `Off` (`no-key`, `bad-key`, `unreadable`, `repo-key`, `repo-env`), `OFF_TEXT`, `checkKey`, `declaresOption`, `declaresEnv` and `resolveKey` [key.ts:resolveKey]
-- `schema.ts` provides the `AllOf` and `SchemaFor` types and the runtime identity `allOf`, which tie the `inputSchema`s to [../types/EGM.md](../types/EGM.md) [schema.ts:SchemaFor]
+- `api.ts` exports `BASE = 'https://api.tailscale.com/api/v2'`, `WRITE_METHODS`, `Fetch`, `Request`, `buildUrl`, `forbidden`, `transform`, `buildInit`, `format` and `call` [api.ts:BASE, api.ts:WRITE_METHODS, api.ts:Fetch, api.ts:Request, api.ts:buildUrl, api.ts:forbidden, api.ts:transform, api.ts:buildInit, api.ts:format, api.ts:call]
+- `key.ts` exports `ENV_NAME`, `KeyIo`, `Off` (`no-key`, `bad-key`, `unreadable`, `repo-key`, `repo-env`), `OFF_TEXT`, `checkKey`, `declaresOption`, `declaresEnv` and `resolveKey` [key.ts:ENV_NAME, key.ts:KeyIo, key.ts:Off, key.ts:OFF_TEXT, key.ts:checkKey, key.ts:declaresOption, key.ts:declaresEnv, key.ts:resolveKey]
+- `schema.ts` provides the `AllOf` and `SchemaFor` types and the runtime identity `allOf`, which tie the `inputSchema`s to [../types/EGM.md](../types/EGM.md) [schema.ts:AllOf, schema.ts:SchemaFor, schema.ts:allOf]
 
 ## Invariants
 - Check order: invalid method (write only), then the key, then the path, then `forbidden`, then the fetch [register.tsx:register, key.ts:resolveKey, api.ts:call]
