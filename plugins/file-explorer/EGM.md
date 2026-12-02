@@ -6,5 +6,5 @@ A Claude Code plugin that adds a `Files` pane. The pane shows a file tree that f
 
 ## Subdirectories & Boundaries
 
-- hooks: [./hooks/EGM.md](./hooks/EGM.md) - The hooks module (`hooks.json` loads `./register.tsx`). It registers the session, command, classic, tool, prompt and pane hooks. It lists folders with `$.fs`, runs `git` and the editor by argv with `$.process.run`, and renders the pane. Pure helper modules hold the tree, search, git parsing, activity, paths and view logic.
+- hooks: [./hooks/EGM.md](./hooks/EGM.md) - The hooks module (`hooks.json` loads `./register.tsx`). It registers the session, command, classic, tool, prompt and pane hooks. It lists folders with `$.fs`, runs `git`, `uname` and the editor or platform opener by argv with `$.process.run`, and renders the pane. Pure helper modules hold the tree, search, git parsing, activity, paths and view logic.
 - types: [./types/EGM.md](./types/EGM.md) - `index.d.ts`, the state contract: the `FileExplorer*` types and the `PluginState['file-explorer']` augmentation of the host `claude-code` module.

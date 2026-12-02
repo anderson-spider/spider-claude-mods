@@ -95,7 +95,7 @@ Layering:
 - `draft: true` is allowed only for `comment`, `reply`, `line` and `edit`; discussion ids match `/^[0-9a-f]{1,64}$/i`; line comments need `path` and `line` or `oldLine` [comments.ts:comment, comments.ts:DISCUSSION, comments.ts:spot]
 - `unresolved` reads at most 20 pages of discussions and cuts note bodies at 1500 chars [comments.ts:unresolved, comments.ts:BODY_CHARS]
 - `gitlab_pipeline run` refuses `iid` with `ref`; with `variables` it refuses `iid` and runs a pipeline on `ref` (branch or tag) or the current branch, never an MR pipeline; variables are `KEY=value` with a key matching `/^[A-Za-z_][A-Za-z0-9_]{0,254}$/` [pipelines.ts:run, pipelines.ts:variables]
-- `wait` polls every 15 s (`POLL_MS`) for 10 minutes by default, 30 at most, while the status is active, then reads logs of at most 5 failed jobs, non-allowed failures first [pipelines.ts:wait]
+- `wait` polls every 15 s (`POLL_MS`) for 10 minutes by default, 30 at most, while the status is active; a pipeline still active at the deadline is answered `finished: false` with no logs, an ended one with logs of at most 5 failed jobs, non-allowed failures first [pipelines.ts:wait]
 - `gitlab_job_log` `pattern` is a case-insensitive regex (invalid is an `InputError`); excerpts keep 3 lines of context, at most 300 match lines; logs are cleaned of ANSI codes and section markers [joblog.ts:jobLog, joblog.ts:cleanLog, joblog.ts:errorExcerpt]
 - Label `color` must be `#rgb` or `#rrggbb` (default `#428BCA`); a 409 on create returns the existing label [labels.ts:COLOR, labels.ts:ensureLabel]
 - `gitlab_user` usernames match `/^[\w.-]{1,255}$/` after stripping `@`; `gitlab_mr list` filters (`author`, `assignee`, `reviewer`) are not checked against it [users.ts:USERNAME, context.ts:username]
