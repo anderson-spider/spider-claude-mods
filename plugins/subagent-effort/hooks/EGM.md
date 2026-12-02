@@ -8,8 +8,8 @@ module, `./register.tsx`, which intercepts every native `Agent` tool call, asks 
 differs from Jev's pick, telling the model to call again with that effort. It never
 rewrites the call. It also keeps a local JSONL ledger of decisions and outcomes and
 registers two slash commands: one for stats and one for evaluation. Every file other
-than `register.tsx` is a pure module that takes injected host access (`EffortIo`,
-`KeyIo`, `JevIo`, `FileIo`).
+than `register.tsx` is a pure module; the ones that need host access take it injected
+(`EffortIo`, `KeyIo`, `JevIo`, `FileIo`).
 
 ## Interface
 
@@ -97,7 +97,7 @@ than `register.tsx` is a pure module that takes injected host access (`EffortIo`
 - `[jev.ts:createJev]`: the key is sent only in the `Authorization` header. One 3 s deadline covers all attempts. There is at most one retry, only for a network error or for status 429/500/502/503/504/529, and only if at least 1 s is left. The retry pause is capped at 1 s.
 - `[jev.ts:classifyFailure]`: `malformed` and HTTP 400/422 do not count against the breaker.
 - `[jev.ts:once]`, `[jev.ts:parseBody]`: fetch error messages and response metadata are dropped.
-- `[ledger.ts:decisionLine]`: a ledger line never holds the task, a prompt, an answer, a path or a key. Every field is projected one by one; string fields must match `/^[A-Za-z0-9._:-]+$/` within a length cap.
+- `[ledger.ts:decisionLine]`: a ledger line never holds the task, a prompt, an answer, a path or a key. Every field is projected one by one: `tool_use_id`, `agentType`, `jevReason` (and `resolvedModel` on an outcome line, `[ledger.ts:outcome]`) must match `/^[A-Za-z0-9._:-]+$/` within a length cap (80, or 40 for `jevReason`), efforts must be known efforts, and `ts` is kept as the caller passes it.
 - `[ledger.ts:errorClassOf]`: host error text is stored only as its class.
 - `[ledger.ts:appendLine]`: a ledger that cannot be read is never overwritten. Before an append would make the file longer than `ROTATE_AT`, the current file moves to `routes.1.jsonl`. Only one previous generation is kept.
 - `[ledger.ts:afterAgentCall]`: a denied call or a permission denial produces no outcome line.

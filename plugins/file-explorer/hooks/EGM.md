@@ -12,7 +12,7 @@ The file-explorer hooks module. `hooks.json` (`{ "modules": ["./register.tsx"] }
 - Hooks registered with `on(...)` [register.tsx:register]:
   - `session.start`: registers the command, clears `editing`, keeps or resets the view, starts the timers, auto-opens the pane
   - `session.end`: cancels the timers
-  - `command.run` `{ command: 'file-explorer' }`: handles the args `close`, `refresh`, `hidden`, `unpin`, `<folder>`, or none (opens and focuses the pane)
+  - `command.run` `{ command: 'file-explorer' }`: handles the args `close`, `refresh`, `hidden`, `unpin`, `<folder>` (pins it as the root), or none; `<folder>` and none open and focus the pane
   - `classic.SessionStart`: adds `${gitDir}/index` and `${gitDir}/HEAD` to `watchPaths`
   - `classic.FileChanged`: schedules a git refresh when the changed file is inside the repo's git dir
   - `classic.CwdChanged`: updates the cwd and re-roots an unpinned view
@@ -22,7 +22,7 @@ The file-explorer hooks module. `hooks.json` (`{ "modules": ["./register.tsx"] }
 - Command `file-explorer`, argument hint `[folder|unpin|close|refresh|hidden]` [register.tsx:register]
 - Pane id `file-explorer` (`PANE`), title `Files` (`TITLE`) [register.tsx:PANE,TITLE]
 - Atoms for plugin `file-explorer`: `view`, `dirs`, `git`, `activity`, `tick`, `editing` [register.tsx:viewAtom,dirsAtom,gitAtom,activityAtom,tickAtom,editingAtom]
-- Pane controls: header actions `up`, `reveal` (label "last file"), `collapse`, `hidden` (label "dotfiles"); footer hotkeys `j k h l o s a r` (`s`, label `find`, is pressed as `/`); preview hotkeys `q` (back) and `e` (editor); search `Input` key `query` [register.tsx:HEADER,KEYS,register(ui.render)]
+- Pane controls: header actions `up` (pins the root's parent as the root), `reveal` (label "last file"), `collapse`, `hidden` (label "dotfiles"); footer hotkeys `j k h l o s a r` (`s`, label `find`, is pressed as `/`); preview hotkeys `q` (back) and `e` (editor); search `Input` key `query` [register.tsx:HEADER,KEYS,headerAction,register(ui.render)]
 - `rows.tsx`: default export `Rows: ClientModule<RowsProps, { live }>`, `RowsProps = { lines: Segment[][] }`, mounted as `<Client module="./rows.tsx">` [rows.tsx:Rows, register.tsx:register(ui.render)]
 
 ### Pure helpers
@@ -58,7 +58,7 @@ The file-explorer hooks module. `hooks.json` (`{ "modules": ["./register.tsx"] }
 - Timers stop at `session.end` unless its reason is `clear` or `resume`, since no `session.start` follows those. The refresh timer runs only when `refreshSeconds > 0`, the age redraw (60 s) only when `mtime` is on, and both act only while the pane is open [register.tsx:register(session.start,session.end)]
 - `configOf` falls back to `DEFAULTS` for a wrong type or an unknown choice. `ignore` drops empty names and names containing `/`. `refreshSeconds` of 0 or less means off, and any other value is rounded and clamped to [2, 600] [config.ts:configOf]
 - Nerd Font icons draw only on the `terminal` surface. The `Rows` client and the search `Input` render only on `terminal` or `desktop` [register.tsx:register(ui.render)]
-- Rows from `rowSegments` are exactly `columns` wide. Right-hand columns are dropped until the name keeps at least 8 cells [view.ts:rowSegments,fit]
+- Rows from `rowSegments` are exactly `columns` wide. Right-hand columns are dropped until the left part (mark, indent, icon and name) keeps at least 8 cells [view.ts:rowSegments,fit]
 - Git codes roll up to folders by strength `U > D > M > R > A > ?` [git.ts:STRENGTH,rollUp]
 - `activity.ts`, `config.ts`, `explorer.ts`, `git.ts`, `icons.ts`, `open.ts`, `paths.ts`, `search.ts`, `tree.ts` and `view.ts` do no I/O and never touch `$`. The caller passes in time and process output [explorer.ts, tree.ts, view.ts, git.ts, search.ts]
 

@@ -23,14 +23,14 @@ The Claude Code hooks module of the sonarqube plugin. `hooks.json` loads only `.
 "scope" in the table means the inputs projectKey?, branch? and pullRequest?. `scope()` checks only `branch`/`pullRequest`; `projectKey()` resolves the key separately [input.ts:scope, input.ts:projectKey].
 
 - Module exports:
-  - `access.ts`: `ENV_NAMES`, `Off`, `OFF_TEXT`, `checkToken`, `checkUrl`, `declaredOptions`, `declaredEnv`, `repoChose` and `resolveAccess`, and the types `EnvName`, `Settings`, `AccessIo`, `Source` and `Access` [access.ts:resolveAccess]
+  - `access.ts`: `ENV_NAMES`, `OFF_TEXT`, `checkToken`, `checkUrl`, `declaredOptions`, `declaredEnv`, `repoChose` and `resolveAccess`, and the types `EnvName`, `Settings`, `AccessIo`, `Off`, `Source` and `Access` [access.ts:resolveAccess]
   - `api.ts`: `ENDPOINTS`, `SonarError`, `urlOf` and `sonar`, and the types `Endpoint`, `Params`, `Fetch` and `Sonar` [api.ts:sonar]
   - `input.ts`: `InputError`, `text`, `required`, `list`, `oneOf`, `integer`, `PAGE_SIZE_MAX`, `paging`, `scope`, `projectKey`, `json`, `isObject` and `arrayOf`, and the types `Ctx` and `Input` [input.ts:paging]
-  - `project.ts`: `PROPERTIES_FILE = 'sonar-project.properties'`, `ProjectIo`, `propertyKey`, `parentOf`, `foldersUp` and `findProjectKey` [project.ts:findProjectKey]
-  - `issues.ts`: `STATUSES`, `OPEN_STATUSES`, `SEVERITIES`, `TYPES`, `RULE_TEXT_MAX`, `issueOf` and `htmlText` [issues.ts:STATUSES]
-  - `hotspots.ts`: `HOTSPOT_STATUSES` [hotspots.ts:HOTSPOT_STATUSES]
-  - `branches.ts`: `LISTED_MAX` [branches.ts:LISTED_MAX]
-  - `quality.ts`: `METRIC_KEYS_MAX` [quality.ts:METRIC_KEYS_MAX]
+  - `project.ts`: `PROPERTIES_FILE = 'sonar-project.properties'`, `propertyKey`, `parentOf`, `foldersUp` and `findProjectKey`, and the type `ProjectIo` [project.ts:findProjectKey]
+  - `issues.ts`: the tools `issues`, `issue` and `rule`, and `STATUSES`, `OPEN_STATUSES`, `SEVERITIES`, `TYPES`, `RULE_TEXT_MAX`, `issueOf` and `htmlText` [issues.ts:STATUSES]
+  - `hotspots.ts`: the tool `hotspots` and `HOTSPOT_STATUSES` [hotspots.ts:HOTSPOT_STATUSES]
+  - `branches.ts`: the tool `branches` and `LISTED_MAX` [branches.ts:LISTED_MAX]
+  - `quality.ts`: the tools `qualityGate`, `measures` and `fileMeasures`, and `METRIC_KEYS_MAX` [quality.ts:METRIC_KEYS_MAX]
 - `schema.ts`: the `AllOf` and `SchemaFor` types and the runtime identity `allOf`, which tie each `inputSchema` to `McpToolInputs` from [../types/EGM.md](../types/EGM.md) [schema.ts:SchemaFor]
 
 ## Invariants

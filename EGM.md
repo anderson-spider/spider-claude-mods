@@ -28,8 +28,10 @@ flowchart LR
   TS -- "HTTPS" --> Tailscale[(api.tailscale.com/api/v2)]
   GL -- "HTTPS" --> GitLab[(GitLab REST v4)]
   AG -- "ACP over stdio" --> agy[agy CLI]
-  FE -- "git, editor" --> Proc[local processes]
+  FE -- "git, uname, editor" --> Proc[local processes]
   HUD -- "git" --> Proc
+  GL -- "git, ssh -G" --> Proc
+  AG -- "git, rm -rf" --> Proc
 ```
 
 ## Subdirectories & System Boundaries
@@ -47,9 +49,9 @@ flowchart LR
 ## Global Side Effects
 
 - Network: GitLab REST v4 (gitlab), SonarQube API (sonarqube, read-only), Tailscale API v2 (tailscale, including writes that change tailnet state), `api.typesafe.ai` (subagent-effort, redacted briefs).
-- Local processes: `git` (file-explorer, session-hud, gitlab, antigravity), the configured editor or opener (file-explorer), `ssh -G` (gitlab), `agy` (antigravity).
-- Disk writes outside the checkout: `~/.claude/subagent-effort/routes.jsonl` (subagent-effort); `$XDG_STATE_HOME/spider-antigravity` or `~/.local/state/spider-antigravity` with task records and worktrees (antigravity). No plugin edits files in the user's working tree; antigravity's `git worktree add --detach --lock` does register its worktrees in the repository's git metadata [plugins/antigravity/cli/implement.ts:makeTaskWorktree].
-- `.claude-plugin/types/` is written by Claude Code when it loads a plugin and is git-ignored.
+- Local processes: `git` (file-explorer, session-hud, gitlab, antigravity), `uname -s` and the configured editor or opener (file-explorer), `ssh -G` (gitlab), `agy` and, as a fallback to `git worktree remove`, `rm -rf` on its own worktree folders (antigravity).
+- Disk writes outside the checkout: `~/.claude/subagent-effort/routes.jsonl` and its rotated `routes.1.jsonl` (subagent-effort); `$XDG_STATE_HOME/spider-antigravity` or `~/.local/state/spider-antigravity` with task records and worktrees (antigravity). No plugin edits files in the user's working tree; antigravity's `git worktree add --detach --lock` does register its worktrees in the repository's git metadata [plugins/antigravity/cli/implement.ts:makeTaskWorktree].
+- `plugins/*/.claude-plugin/types/` is written by an interactive Claude Code session that loads the plugin and is git-ignored.
 
 ## System Verification
 
