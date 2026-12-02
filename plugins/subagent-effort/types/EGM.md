@@ -7,7 +7,7 @@ content is a comment and `export {}`.
 
 ## Interface
 
-- `[types/index.d.ts:export {}]` exports no symbols. The comment in the file says that the plugin registers no tool and keeps no session state.
+- `[index.d.ts:export {}]` exports no symbols. The comment in the file says that the plugin registers no tool and keeps no session state.
 
 ## Invariants
 
