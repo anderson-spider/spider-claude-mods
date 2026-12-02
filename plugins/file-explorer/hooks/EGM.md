@@ -16,7 +16,7 @@ The file-explorer hooks module. `hooks.json` (`{ "modules": ["./register.tsx"] }
   - `classic.SessionStart`: adds `${gitDir}/index` and `${gitDir}/HEAD` to `watchPaths`
   - `classic.FileChanged`: schedules a git refresh when the changed file is inside the repo's git dir
   - `classic.CwdChanged`: updates the cwd and re-roots an unpinned view
-  - `tool.call`: shimmers the file being written, then records activity
+  - `tool.call`: lists the file being written in `editing` so its row shimmers (only with `animations` on [view.ts:rowSegments]), then records activity
   - `prompt.mention`: reveals a mentioned `@path` in the tree, except in `preview` mode
   - `ui.message`, `ui.scroll`, `ui.render`, all `{ component: 'Pane', requestId: 'file-explorer' }`: pane input, scrolling and drawing
 - Command `file-explorer`, argument hint `[folder|unpin|close|refresh|hidden]` [register.tsx:register]
@@ -42,7 +42,7 @@ The file-explorer hooks module. `hooks.json` (`{ "modules": ["./register.tsx"] }
 
 - Observing hooks (`classic.*`, `tool.call`, `prompt.mention`, `ui.scroll`) return the result of `next(e)` unchanged, except `classic.SessionStart`, which adds to its `watchPaths`, and end in `.catch((_$, e, next) => next(e))`. `observe()` turns background failures into a single debug log line [register.tsx:register,observe]
 - `tool.call` returns a denied (`result.deny !== undefined`) or failed (`result.isError`) call without recording it. Only `Write`, `Edit`, `MultiEdit`, `NotebookEdit`, `Bash`, `Read`, `Grep` and `Glob` are recorded. Folders and git are refreshed only for `CHANGING` tools that are not read-only [register.tsx:CHANGING,register(tool.call),touched]
-- A `tool.call` hook turns Code Mode off for the session (repo `AGENTS.md` code rules) [register.tsx:register(tool.call)]
+- The module registers a `tool.call` hook, which the repo `AGENTS.md` (code rules) says turns Code Mode off [register.tsx:register(tool.call)]
 - The `editing` entry is removed in a `finally` after `next(e)`, and `editing` is reset to `[]` on `session.start` [register.tsx:register(tool.call,session.start)]
 - `prompt.mention` reveals the path only when the mention was not denied, did not come from a subagent (`e.agentId === undefined`), and the view is not in `preview` mode [register.tsx:register(prompt.mention)]
 - A commit is detected from the `commit` verb that `shellEffects` reads after skipping the leading `-` words (and the value after `-C` or `-c`), never from a text pattern. The commit's files come from `git show` and are capped at 50. An `init` or `clone` verb drops the cached repo [register.tsx:touched,markCommitted, activity.ts:shellEffects]
@@ -56,7 +56,7 @@ The file-explorer hooks module. `hooks.json` (`{ "modules": ["./register.tsx"] }
 - Only the root and expanded folders are listed into the `dirs` cache (the search walk lists others without caching them). `refreshDirs` drops the listings of folders no longer shown and re-reads only folders whose mtime changed, unless forced [register.tsx:ensureLoaded,listDir,refreshDirs,buildIndex]
 - The search index is `git ls-files -co --exclude-standard` in a repo, its paths dropped when a part is an `ignore` name and cut to `MAX_INDEX`; outside a repo, or when `ls-files` fails, a breadth-first walk at most 8 levels deep (`WALK_DEPTH`) that skips links and `ignore` names. A generation counter keeps a build started before `dropIndex` out of `held.index` (the searches awaiting it still get its result), and concurrent builds for one root share a job [register.tsx:buildIndex,ensureIndex,dropIndex]
 - Timers stop at `session.end` unless its reason is `clear` or `resume`, since no `session.start` follows those. The refresh timer runs only when `refreshSeconds > 0`, the age redraw (60 s) only when `mtime` is on, and both act only while the pane is open [register.tsx:register(session.start,session.end)]
-- `configOf` falls back to `DEFAULTS` for a wrong type or an unknown choice. `ignore` drops empty names and names containing `/`. `refreshSeconds` of 0 or less means off, and any other value is rounded and clamped to [2, 600] [config.ts:configOf]
+- `configOf` falls back to `DEFAULTS` for a wrong type, an unknown choice or a non-finite `refreshSeconds`. `ignore` drops empty names and names containing `/`. A finite `refreshSeconds` of 0 or less means off, and any other finite value is rounded and clamped to [2, 600] [config.ts:configOf]
 - Nerd Font icons draw only on the `terminal` surface. The `Rows` client and the search `Input` render only on `terminal` or `desktop` [register.tsx:register(ui.render)]
 - Rows from `rowSegments` are exactly `columns` wide. Right-hand columns are dropped until the left part (mark, indent, icon and name) keeps at least 8 cells [view.ts:rowSegments,fit]
 - Git codes roll up to folders by strength `U > D > M > R > A > ?` [git.ts:STRENGTH,rollUp]
@@ -69,7 +69,7 @@ The file-explorer hooks module. `hooks.json` (`{ "modules": ["./register.tsx"] }
 - Processes (`$.process.run`): `git rev-parse --show-cdup --absolute-git-dir`; `git status --porcelain=v1 -b -z --untracked-files=normal`; `git diff --no-ext-diff --no-textconv --numstat -z HEAD`; `git show --no-ext-diff --no-textconv --name-only --pretty=format: -z HEAD`; `git ls-files -co --exclude-standard -z`; `uname -s` once, skipped for drive-letter roots; and the editor or platform opener argv, run with `cwd` set to the file's folder [register.tsx:repoOf,refreshGit,markCommitted,buildIndex,openExternally]
 - Timers: `$.clock.after` for the git debounce and the flash end; `$.clock.every` for the `refreshSeconds` check and the 60 s age redraw [register.tsx:scheduleGit,scheduleFlash,register(session.start)]
 - Host state: writes to the `view`, `dirs`, `git`, `activity`, `tick` and `editing` atoms; module-held state in `held` [register.tsx:Held]
-- UI: `$.ui.open`/`$.ui.close` of the pane, `$.ui.panes()` in the refresh and age timers to check the pane is open, `$.ui.focus` on the search input, `$.ui.copy` of a relative path, `$.ui.log` to debug [register.tsx:register,apply,observe]
+- UI: `$.ui.open`/`$.ui.close` of the pane, `$.ui.panes()` in the refresh and age timers to check the pane is open, `$.ui.focus` on the search input, `$.ui.copy` of a relative path, `$.ui.resolve(e)` for the surface's components in `ui.render`, `$.ui.log` to debug [register.tsx:register,apply,observe]
 - Prompt: `$.prompt.read`, then `$.prompt.fill({ text: '@path ', mode: 'insert' })` [register.tsx:mentionInPrompt]
 - Host hook output: adds the git `index` and `HEAD` paths to `watchPaths` [register.tsx:register(classic.SessionStart)]
 - `rows.tsx` posts `{ key, ctrl?, shift?, meta? }` and `{ click: y }` back to the module, and redraws every 90 ms while a row shimmers [rows.tsx:Rows,FRAME_MS]

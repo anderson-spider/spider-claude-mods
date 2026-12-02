@@ -53,7 +53,7 @@ than `register.tsx` is a pure module; the ones that need host access take it inj
 
 ### Jev client (`jev.ts`)
 
-- `[jev.ts:createJev(io, key, { model, breaker?, gate?, deadlineMs?, holdMs?, answerIds? })]` returns an `AskFn`. Each call that passes the key check, the gate and the breaker (else `config`, `busy` or `breaker`, with no request) sends `POST` to `JEV_URL` (`https://api.typesafe.ai/v1/systemone`) with the headers `Authorization: Bearer <key>` and `Content-Type: application/json`, and the body `{ model, state, questions }`. It throws only `JevFailure`.
+- `[jev.ts:createJev(io, key, { model, breaker?, gate?, deadlineMs?, holdMs?, answerIds? })]` returns an `AskFn`. Each call that passes the key check, the gate and the breaker (else `config`, `busy` or `breaker`, with no request) sends `POST` to `JEV_URL` (`https://api.typesafe.ai/v1/systemone`) with the headers `Authorization: Bearer <key>` and `Content-Type: application/json`, and the body `{ model, state, questions }`. Whatever the attempts throw is rethrown as a `JevFailure` (`[jev.ts:classifyFailure]`); a throw of the injected `now` or `timer` when the call starts, before that `try`, is not converted.
 - `[jev.ts:createBreaker(now, opts?)]` opens after `BREAKER_FAILURES` (3) failures that count, stays open for `BREAKER_PAUSE_MS` (5 min), then lets one probe through. `[jev.ts:createGate(max = MAX_CONCURRENT)]` caps calls in flight at 4.
 - `[jev.ts:parseBody]` keeps only `answers` and the token counts in `usage`. `[jev.ts:classifyFailure]` maps an error to a `JevFailure` and to whether it counts against the breaker.
 - `[jev.ts:JevFailure]` is the error type. `[jev.ts:JevFailureReason]` is `'http' | 'timeout' | 'network' | 'malformed' | 'breaker' | 'busy' | 'config'`.
@@ -85,14 +85,14 @@ than `register.tsx` is a pure module; the ones that need host access take it inj
 
 - `[register.tsx:on('tool.call')]` never modifies the `Agent` input. The handler either returns `{ deny: askText(...) }` or calls `next(e)` with the original event.
 - `[register.tsx:on('tool.call')]` passes these calls through without a rating: fork calls (`agentType === 'fork'`) and calls whose `prompt` is not a non-blank string.
-- `[register.tsx:on('tool.call')]` refuses a call only when Jev's pick, after the agent type's cap (`capped`), differs from `call.effort`. It refuses the same call (`askedKey` = type + description + prompt) at most `ASK_AGAIN` times; after that the call goes as it came. When a call comes back, the cached choice in `asked` is reused, so Jev is not asked again.
+- `[register.tsx:on('tool.call')]` refuses a call only when Jev's pick, after the agent type's cap (`capped`), differs from `call.effort`. A refused call waits in `asked` under `askedKey` (type + description + prompt). The next call with that key takes the entry: its cached choice is reused, so Jev is not asked again, and after `ASK_AGAIN` refusals the call goes as it came. A call that finds no entry (`asked` keeps 100 and drops the oldest, and each entry is taken once) is rated as a new call.
 - `[register.tsx:on('tool.call').catch]`, `[effort.ts:assessEffort]`: if Jev is off, the head's Jev call fails, or routing fails, the call goes as it came (`effort: null`, `next(e)`).
 - `[register.tsx:pool]`: one breaker and one gate are shared by every routed call in a load. `[register.tsx:evaluate]` uses its own breaker and gate, records nothing, and applies no caps.
 - `[caps.ts:capped]`: a cap only lowers Jev's pick and never raises it. `[register.tsx:on('tool.call')]`: it applies only to an effort Jev picked.
 - `[effort.ts:EFFORTS]`: `max` is never picked. `[effort.ts:CALIBRATION]` must be bumped when `QUESTION`, `EFFORTS`, `POLICY` or the way the head and full ratings combine changes. `[ledger.ts:summarize]`: the stats compare head and full ratings, and sent-back counts, only for the current calibration.
 - `[effort.ts:clipped]`: only redacted text leaves the machine, and the key is removed before redaction and truncation.
 - `[key.ts:pickSource]`, `[key.ts:pickEnv]`: the `apiKey` option takes precedence over `SPIDER_PLUGIN_OPTION_SUBAGENT_EFFORT_API_KEY`, which takes precedence over `JEV_API_KEY`. A non-blank but invalid option does not fall back to the environment.
-- `[key.ts:resolveAccess]`: a key that the `project` or `local` settings declare for the source in use is refused (`repo-declared-key`). If those settings cannot be read, the result is `unreadable-settings`.
+- `[key.ts:resolveAccess]`: a key that the `project` or `local` settings declare for the source in use is refused (`repo-declared-key`). The settings are read only for a key that passes `checkKey` (a missing or invalid key gives `no-key` or `bad-key` first); if they cannot be read then, the result is `unreadable-settings`.
 - `[key.ts:checkKey]`: a key must match `KEY_SHAPE` (1-512 printable ASCII characters, no spaces).
 - `[key.ts:OFF_TEXT]`: messages never include a key value.
 - `[jev.ts:createJev]`, `[jev.ts:attempts]`: the key is sent only in the `Authorization` header. One 3 s deadline covers all attempts. There is at most one retry, only for a network error or for status 429/500/502/503/504/529, and only if at least 1 s is left. The retry pause is capped at 1 s.
@@ -106,7 +106,7 @@ than `register.tsx` is a pure module; the ones that need host access take it inj
 
 ## Side Effects
 
-- Network: `$.http.fetch` POSTs to Jev at `https://api.typesafe.ai/v1/systemone` (`[register.tsx:io]`, `[jev.ts:createJev]`). A rated `Agent` call sends up to 4 requests (the head call and, for a longer task, the full call, each retried at most once); a call that comes back after a refusal reuses the cached choice and sends none, and `/subagent-effort-eval` sends requests for every brief in every round. A fetch cannot be aborted, so after a timeout it keeps holding a gate slot for up to `SLOT_HOLD_MS`.
+- Network: `$.http.fetch` POSTs to Jev at `https://api.typesafe.ai/v1/systemone` (`[register.tsx:io]`, `[jev.ts:createJev]`). A rated `Agent` call sends up to 4 requests (the head call and, for a longer task, the full call, each retried at most once); a call that comes back and finds its entry in `asked` reuses the cached choice and sends none, and `/subagent-effort-eval` sends requests for every brief of the named split (all of `EVAL_BRIEFS` when none is named) in every round (`[register.tsx:evaluate]`). A fetch cannot be aborted, so after a timeout it keeps holding a gate slot for up to `SLOT_HOLD_MS`.
 - Filesystem: `$.fs.exists`, `$.fs.read` and `$.fs.write` on `~/.claude/subagent-effort/routes.jsonl` and `routes.1.jsonl` (`[register.tsx:files]`, `[ledger.ts:appendLine]`, `[ledger.ts:readAll]`). Each append rewrites the whole file. Nothing is written when `HOME` is unset.
 - Host reads:
   - `$.env.get` for `HOME`, `SPIDER_PLUGIN_OPTION_SUBAGENT_EFFORT_API_KEY` and `JEV_API_KEY`.
@@ -121,7 +121,7 @@ than `register.tsx` is a pure module; the ones that need host access take it inj
   - At module level: `pool` (the Jev breaker and gate, `[register.tsx:pool]`) and the `tail` promise that serializes appends (`[ledger.ts:tail]`).
   - Per registration: `asked` (an LRU of 100 entries), `background` (`createPending(200)`) and `warned`.
   - All of it is lost when the plugin reloads.
-- Using any `tool.call` hook turns Code Mode off for the session (repository rule in `AGENTS.md`).
+- The module subscribes to `tool.call` (`[register.tsx:register]`), which the repository `AGENTS.md` (Code rules) says turns Code Mode off.
 
 ## Verification
 
