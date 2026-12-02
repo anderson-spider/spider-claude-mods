@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.5 (2026-12-02)
+
+### Bug Fixes
+
+* the `FileExplorerView.isPinned` comment names the header's `up` action, the second place that pins the root ([#469](https://github.com/anderson-spider/spider-claude-mods/pull/469))
+
 ## 0.4.4 (2026-12-02)
 
 ### Bug Fixes
