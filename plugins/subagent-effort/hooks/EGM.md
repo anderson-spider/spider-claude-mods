@@ -120,7 +120,7 @@ than `register.tsx` is a pure module; the ones that need host access take it inj
   - `$.ui.toast(...)` once per off reason per load (`[register.tsx:warnOff]`).
 - In-memory state:
   - At module level: `pool` (the Jev breaker and gate, `[register.tsx:pool]`) and the `tail` promise that serializes appends (`[ledger.ts:tail]`).
-  - Per registration: `asked` (an LRU of 100 entries), `background` (`createPending(200)`) and `warned`.
+  - Per registration: `asked` (a map bounded at 100 entries that drops the oldest put, `[register.tsx:createAsked]`), `background` (`createPending(200)`) and `warned`.
   - All of it is lost when the plugin reloads.
 - The module subscribes to `tool.call` (`[register.tsx:register]`), which the repository `AGENTS.md` (Code rules) says turns Code Mode off.
 
