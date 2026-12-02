@@ -1,13 +1,13 @@
 # tailscale/hooks
 
 ## Overview
-The Claude Code hooks module of the tailscale plugin. `hooks.json` loads only `./register.tsx`. On `session.start` it registers a read tool and a write tool. The `tool.call` handlers resolve the API key, check the path, and call the Tailscale API through `$.http.fetch`. Read responses have secrets removed and can be filtered. `api.ts` and `key.ts` are pure modules with injected fetch, settings and environment access.
+The Claude Code hooks module of the tailscale plugin. `hooks.json` loads only `./register.tsx`. On `session.start` it registers a read tool and a write tool. The `tool.call` handlers resolve the API key, check the path, and call the Tailscale API through `$.http.fetch`. JSON read responses lose their secret-named fields and can be filtered by `fields`; a body that is not JSON passes through unchanged. `api.ts` and `key.ts` are pure modules with injected fetch, settings and environment access.
 
 ## Interface
 - `hooks.json`: `{ "modules": ["./register.tsx"] }` [hooks.json:modules]
 - `register: Register`, called as `(on, options)` with `options.apiKey` [register.tsx:register]
 - `on('session.start')`: registers the two tools through `$.tool.register`, then returns `next(e)` [register.tsx:register]
-- Tool `tailscale_get`: `{ path: string (required), fields?: string[] }`. It always sends a GET with `redact: true`. A non-array `fields` becomes `undefined`, and non-string `fields` entries are dropped [register.tsx:register]
+- Tool `tailscale_get`: `{ path: string (required), fields?: string[] }`. Its request is always `method: 'GET'` with `redact: true`. A non-array `fields` becomes `undefined`, and non-string `fields` entries are dropped [register.tsx:register]
 - Tool `tailscale_write`: `{ method (required, enum POST/PUT/PATCH/DELETE), path (required), body?, ifMatch?: string }`. The method is upper-cased, and an invalid one returns `{ deny: 'Invalid method: ... Use POST, PUT, PATCH, DELETE.' }`. A non-string `ifMatch` becomes `undefined`. Write responses are not redacted [register.tsx:register]
 - Handlers are `on('tool.call', { tool: 'mcp__tailscale__tailscale_get' | 'mcp__tailscale__tailscale_write' })` [register.tsx:register]
 - Apart from the write tool's `deny`, handlers return `{ result: string }`, plus `isError: true` only on failure; a key refusal returns its `OFF_TEXT` that way [register.tsx:reply, register.tsx:run]

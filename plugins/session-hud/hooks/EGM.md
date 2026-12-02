@@ -16,12 +16,12 @@ The Claude Code hooks module of the session-hud plugin. `hooks.json` loads only 
 - `register: Register`, called as `(on, options)`. It reads `options.cacheTtl` through `ttlOf` (only `'5m'` or `'1h'`) and enables next steps only when `options.nextSteps === true` [register.tsx:register, register.tsx:ttlOf]
 - State atoms of plugin `session-hud`: `card` (default `EMPTY`), `now` (0), `palette` (`'theme'`) and `steps` (`HIDDEN`) [register.tsx:card, register.tsx:nowAtom, register.tsx:paletteAtom, register.tsx:stepsAtom]
 - Event handlers [register.tsx:register]:
-  - `session.start`: starts the 30 s ticker, then runs `prime` and `locate`
+  - `session.start`: starts the 30 s ticker if none runs [register.tsx:ensureTicker], then runs `prime` and `locate`
   - `session.end`: cancels the timers and clears the counted tool ids
-  - `session.measure`: starts the 30 s ticker, applies `measured` and writes `now`
-  - `turn.start`: hides the steps, applies `began` and `timed`, and starts the 1 s clock
+  - `session.measure`: starts the 30 s ticker if none runs, applies `measured` and writes `now`
+  - `turn.start`: hides the steps, applies `began` and `timed`, and starts the 1 s clock if none runs [register.tsx:startFast]
   - `turn.step` (generator): counts tool uses, applies `stepped`, and applies `cacheUsed` when the cache was touched
-  - Two `turn.complete` handlers: one stops the 1 s clock, applies `completed`, counts tools and re-locates; the other calls `suggest`
+  - Two `turn.complete` handlers: one stops the 1 s clock, applies `completed`, counts tools and re-locates; the other calls `suggest` only when next steps are enabled and `earnsSteps` passes
   - `classic.PostModelSwitch`: applies `switched` with `cache_ttl`, `from_model` and `to_model`; a model change drops `cacheUsedAt` [card.ts:switched]
   - `classic.PostCompact`: applies `compactedNow`
   - `classic.CwdChanged`: runs `locate`
@@ -67,7 +67,7 @@ The Claude Code hooks module of the session-hud plugin. `hooks.json` loads only 
   - A slash step must name a command from `$.command.list()`; when that list fails, slash steps go unchecked [steps.ts:namesKnownCommand, steps.ts:parseSteps, register.tsx:suggest]
 - A pressed step only fills the prompt box through `$.prompt.fill` and is never sent. Without a composer it is copied through `$.ui.copy` [register.tsx:fill]
 - Each offered step is a `Button` on hotkey `1`..n that calls `fill`; hotkey `0` dismisses. A dismiss, or a step filled or copied, sets `steps` to `HIDDEN` [register.tsx:register, register.tsx:fill]
-- Tool counting reads the last 50 messages and counts each `tool_use_id` once. The counted set is bounded at 1000. Edits count successful `Write`, `Edit` and `NotebookEdit` calls, and errors count `isError` [register.tsx:countTools, card.ts:counted]
+- Tool counting reads the last 50 messages and counts each answered `tool_use_id` once. The counted set is bounded at 1000. Edits count successful `Write`, `Edit` and `NotebookEdit` calls, and errors count `isError` [register.tsx:countTools, card.ts:unseen, card.ts:counted]
 - Git output is used only on exit code 0. Git calls time out after 5000 ms [register.tsx:git]
 
 ## Side Effects

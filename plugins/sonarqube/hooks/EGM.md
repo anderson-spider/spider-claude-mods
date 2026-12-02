@@ -1,7 +1,7 @@
 # sonarqube/hooks
 
 ## Overview
-The Claude Code hooks module of the sonarqube plugin. `hooks.json` loads only `./register.tsx`. On `session.start` it registers eight read-only tools. Each `tool.call` handler resolves the SonarQube url and token, validates its input, sends HTTPS GET requests with Basic auth to a fixed set of Web API endpoints, and returns compact JSON. `register.tsx` makes every host (`$`) call. `access.ts`, `api.ts`, `project.ts` and the tool files are pure modules with injected I/O.
+The Claude Code hooks module of the sonarqube plugin. `hooks.json` loads only `./register.tsx`. On `session.start` it registers eight read-only tools. Each `tool.call` handler resolves the SonarQube url and token and answers a refusal text when no source is accepted. Otherwise it validates its input and, when that passes, sends HTTPS GET requests with Basic auth to a fixed set of Web API endpoints, returning compact JSON unless the tool throws [register.tsx:run]. `register.tsx` makes every host (`$`) call. `access.ts`, `api.ts`, `project.ts` and the tool files are pure modules with injected I/O.
 
 ## Interface
 - `hooks.json`: `{ "modules": ["./register.tsx"] }` [hooks.json:modules]
@@ -52,7 +52,7 @@ The Claude Code hooks module of the sonarqube plugin. `hooks.json` loads only `.
 - Defaults: issues use statuses `OPEN,CONFIRMED,REOPENED`, and hotspots use status `TO_REVIEW` [issues.ts:OPEN_STATUSES, hotspots.ts:hotspots]
 - A missing `projectKey` is read from the nearest `sonar-project.properties` that yields a non-empty `sonar.projectKey`; a file without one is skipped. The search runs from `$.session.cwd()` up to the first folder that holds `.git` (directory or file), or covers only cwd outside a work tree. It uses the last `sonar.projectKey` in the file, read with Java properties rules [project.ts:findProjectKey, project.ts:foldersUp, project.ts:propertyKey, register.tsx:projectIo]
 - `sonarqube_issue` detects a missing `projectKey` only when `branch` or `pullRequest` is given, always filters on `OPEN_STATUSES`, and answers `{ issue: null }` for a resolved, closed or absent issue [issues.ts:issue]
-- `sonarqube_branches` lists at most `LISTED_MAX` (30) branches and 30 pull requests, main branch first. A pull-request listing that fails with a `SonarError` becomes `{ error }` instead of failing the tool; other errors are rethrown [branches.ts:branches]
+- `sonarqube_branches` lists at most `LISTED_MAX` (30) branches and 30 pull requests, the main branch first when it is listed (a `branch` filter keeps only the branch of that name). A pull-request listing that fails with a `SonarError` becomes `{ error }` instead of failing the tool; other errors are rethrown [branches.ts:branches]
 - Rule descriptions are cut at `RULE_TEXT_MAX = 6000` characters [issues.ts:rule]
 - `schema.ts` is byte-identical to `plugins/tailscale/hooks/schema.ts` and `plugins/gitlab/server/schema.ts`; edit one and copy to all [schema.ts:header comment]
 - The module subscribes to `tool.call`, which the repository's AGENTS.md says turns Code Mode off [register.tsx:register]
