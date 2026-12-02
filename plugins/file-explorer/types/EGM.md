@@ -8,7 +8,7 @@ The file-explorer state contract: self-contained TypeScript declarations for the
 
 - `FileExplorerActivityKind`: `'read' | 'searched' | 'modified' | 'created' | 'removed' | 'committed'` [index.d.ts:FileExplorerActivityKind]
 - `FileExplorerActivity`: `{ path, kind, at }`, where `at` is ms since the epoch [index.d.ts:FileExplorerActivity]
-- `FileExplorerEntry`: `{ name, kind: 'file' | 'dir' | 'other', isLink, size, mtimeMs }`; a link carries its target's kind, and a dangling link is `other` [index.d.ts:FileExplorerEntry]
+- `FileExplorerEntry`: `{ name, kind: 'file' | 'dir' | 'other', isLink, size, mtimeMs }`; a link carries its target's kind, a dangling link is `other`, and a link past the first `LINK_STATS` (100) of a listing is `file` [index.d.ts:FileExplorerEntry, ../hooks/register.tsx:listDir]
 - `FileExplorerListing`: `{ entries, omitted, mtimeMs }` [index.d.ts:FileExplorerListing]
 - `FileExplorerGitCode`: `'M' | 'A' | 'D' | 'R' | '?' | 'U'` [index.d.ts:FileExplorerGitCode]
 - `FileExplorerBranch`: `{ name, upstream?, ahead, behind }` [index.d.ts:FileExplorerBranch]
@@ -21,7 +21,7 @@ The file-explorer state contract: self-contained TypeScript declarations for the
 
 - `PluginState['file-explorer']` keys must match the atom keys that `../hooks/register.tsx` declares (`view`, `dirs`, `git`, `activity`, `tick`, `editing`) [index.d.ts:PluginState]
 - `FileExplorerListing.entries` holds at most `MAX_ENTRIES` items (2000, set in `../hooks/tree.ts`), and the rest are counted in `omitted` [index.d.ts:FileExplorerListing]
-- `FileExplorerView.isPinned` is true only when `/file-explorer <path>` chose the root, so a cwd change leaves the root alone [index.d.ts:FileExplorerView]
+- `FileExplorerView.isPinned` is true only when `/file-explorer <path>` or the header's `up` action chose the root, so a cwd change leaves the root alone [index.d.ts:FileExplorerView, ../hooks/register.tsx:headerAction,register(command.run)]
 - `FileExplorerView.hits` are paths relative to the root, best first [index.d.ts:FileExplorerView]
 - `editing` holds absolute paths of files Claude is writing right now [index.d.ts:PluginState]
 
@@ -31,4 +31,4 @@ The file-explorer state contract: self-contained TypeScript declarations for the
 
 ## Verification
 
-- Run: `pnpm --filter file-explorer typecheck` (needs the git-ignored `.claude-plugin/types/`; see the plugin's `AGENTS.md`) and `pnpm --filter file-explorer test`
+- Run: `pnpm --filter file-explorer typecheck` (needs the git-ignored `.claude-plugin/types/`; see the repository root `AGENTS.md`) and `pnpm --filter file-explorer test`

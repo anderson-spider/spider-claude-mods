@@ -2,7 +2,7 @@
 
 ## Overview
 
-The `gitlab` Claude Code plugin. It ships no hooks module: `.mcp.json` starts a Node MCP server (`server/main.ts`) and passes the plugin's `tokens` and `defaultHost` options to it as `SPIDER_GITLAB_OPTION_TOKENS` and `SPIDER_GITLAB_OPTION_DEFAULT_HOST`. The server exposes merge request, MR comment, pipeline, job log, label and user tools; the bundled skill tells the main agent when and how to use them. This folder itself holds manifests (`package.json`, `tsconfig.json`, `.mcp.json`, `.claude-plugin/plugin.json`), docs, and `tests/` (host fakes, `schema-types.ts` and `*.test.ts`, run with `node --test 'tests/*.test.ts'`).
+The `gitlab` Claude Code plugin. It ships no hooks module: `.mcp.json` starts a Node MCP server (`server/main.ts`) and passes the plugin's `tokens` and `defaultHost` options to it as `SPIDER_GITLAB_OPTION_TOKENS` and `SPIDER_GITLAB_OPTION_DEFAULT_HOST`. The server exposes merge request, MR comment, pipeline, job log, label and user tools; the bundled skill tells the main agent when and how to use them. This folder itself holds manifests (`package.json`, `tsconfig.json`, `.mcp.json`, `.claude-plugin/plugin.json`), docs, and `tests/` (the `host.ts` and `fake-api.ts` fakes, the `expect.ts` shim over `node:test`, `schema-types.ts` and `*.test.ts`, run with `node --test 'tests/*.test.ts'`).
 
 ## Subdirectories & Boundaries
 

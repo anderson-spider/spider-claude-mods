@@ -10,6 +10,7 @@ The Claude Code hooks module of the tailscale plugin. `hooks.json` loads only `.
 - Tool `tailscale_get`: `{ path: string (required), fields?: string[] }`. It always sends a GET with `redact: true`. A non-array `fields` becomes `undefined`, and non-string `fields` entries are dropped [register.tsx:register]
 - Tool `tailscale_write`: `{ method (required, enum POST/PUT/PATCH/DELETE), path (required), body?, ifMatch?: string }`. The method is upper-cased, and an invalid one returns `{ deny: 'Invalid method: ... Use POST, PUT, PATCH, DELETE.' }`. A non-string `ifMatch` becomes `undefined`. Write responses are not redacted [register.tsx:register]
 - Handlers are `on('tool.call', { tool: 'mcp__tailscale__tailscale_get' | 'mcp__tailscale__tailscale_write' })` [register.tsx:register]
+- Apart from the write tool's `deny`, handlers return `{ result: string }`, plus `isError: true` only on failure; a key refusal returns its `OFF_TEXT` that way [register.tsx:reply, register.tsx:run]
 - Host calls: `$.tool.register`, `$.settings.read({ source })`, `$.env.get('SPIDER_PLUGIN_OPTION_TAILSCALE_API_KEY')` and `$.http.fetch` [register.tsx:register, register.tsx:keyIo, register.tsx:run]
 - `api.ts` exports `BASE = 'https://api.tailscale.com/api/v2'`, `WRITE_METHODS`, `Fetch`, `Request`, `buildUrl`, `forbidden`, `transform`, `buildInit`, `format` and `call` [api.ts:call]
 - `key.ts` exports `ENV_NAME`, `KeyIo`, `Off` (`no-key`, `bad-key`, `unreadable`, `repo-key`, `repo-env`), `OFF_TEXT`, `checkKey`, `declaresOption`, `declaresEnv` and `resolveKey` [key.ts:resolveKey]
@@ -17,14 +18,14 @@ The Claude Code hooks module of the tailscale plugin. `hooks.json` loads only `.
 
 ## Invariants
 - Check order: invalid method (write only), then the key, then the path, then `forbidden`, then the fetch [register.tsx:register, key.ts:resolveKey, api.ts:call]
-- The `apiKey` option wins as a whole. The environment variable `SPIDER_PLUGIN_OPTION_TAILSCALE_API_KEY` is read only when the option is unset [key.ts:resolveKey]
+- The `apiKey` option wins as a whole. The environment variable `SPIDER_PLUGIN_OPTION_TAILSCALE_API_KEY` is read only when the option is unset, `null` or blank [key.ts:isSet, key.ts:resolveKey]
 - `checkKey` gives `no-key` for `undefined`, `null` and blank strings, and `bad-key` for any other non-string. Otherwise the trimmed key must match `/^[\x21-\x7e]{1,512}$/` [key.ts:checkKey]
 - Project and local settings are read only for a valid key, project first; both are read unless the project read throws. The call is refused in three cases:
   - `repo-key`: the key came from the option, and either settings file declares `pluginConfigs[tailscale|tailscale@*].options.apiKey`
   - `repo-env`: the key came from the environment variable, and either settings file declares the variable in `env`
   - `unreadable`: a settings read throws
   [key.ts:declaresOption, key.ts:declaresEnv, key.ts:resolveKey]
-- `OFF_TEXT` names the option and variable, never the key [key.ts:OFF_TEXT]
+- `OFF_TEXT` names the option or variable, never the key [key.ts:OFF_TEXT]
 - `buildUrl` refuses a path in any of these cases. The refusal reads "Invalid path: ... Use something like /tailnet/-/devices." [api.ts:buildUrl, api.ts:call]:
   - the path is not a string or does not start with `/`
   - it contains `..`, whitespace, a backslash, `#` or a control character
@@ -32,11 +33,11 @@ The Claude Code hooks module of the tailscale plugin. `hooks.json` loads only `.
   - it has an empty or `.` segment, other than one trailing slash
   - its URL pathname changes when parsed
 - `forbidden` refuses only `DELETE /tailnet/{tailnet}` (whole-tailnet deletion) [api.ts:forbidden]
-- Headers: `Authorization: Bearer <key>` and `Accept: application/json`, plus `If-Match` when `ifMatch` is given. A string body is sent as-is, as `application/json` if it parses as JSON and as `application/hujson` otherwise. Any other body is sent through `JSON.stringify` [api.ts:buildInit]
-- Read redaction drops `machineKey`, `nodeKey`, `tailnetLockKey`, `secret`, `s3SecretAccessKey`, `token` and any key ending in `Key`, `Secret` or `Token`. Redaction runs before `fields` picking [api.ts:REDACTED_FIELDS, api.ts:isSecret, api.ts:transform]
-- Output is `HTTP <status>`, then `ETag` when present, then the body. The body is cut at `MAX_CHARS = 60_000` with the suffix `…(truncated; use "fields" to request less)`, and `isError` is set when the response is not `ok` [api.ts:format]
+- Headers: `Authorization: Bearer <key>` and `Accept: application/json`, plus `If-Match` when `ifMatch` is non-empty. A string body is sent as-is, as `application/json` if it parses as JSON and as `application/hujson` otherwise. Any other body is sent through `JSON.stringify` as `application/json`; no body, no `Content-Type` [api.ts:buildInit]
+- Read redaction drops `machineKey`, `nodeKey`, `tailnetLockKey`, `secret`, `s3SecretAccessKey`, `token` and any key ending in `Key`, `Secret` or `Token`. Redaction runs before `fields` picking, and a body that is not JSON passes through unchanged [api.ts:REDACTED_FIELDS, api.ts:isSecret, api.ts:transform]
+- Output is `HTTP <status>`, then `ETag` when present, then the body. A body past `MAX_CHARS = 60_000` is cut there and gets a newline plus `…(truncated; use "fields" to request less)`, and `isError` is set when the response is not `ok` [api.ts:format]
 - A throwing fetch returns `Call failed: <message>` with `isError` [api.ts:call]
-- The write tool's description asks for user confirmation, but the code enforces only the method check and `forbidden` [register.tsx:register]
+- The write tool's description asks for user confirmation, but the code does not; beyond the key and path checks both tools share, it enforces only the method check and `forbidden` [register.tsx:register, register.tsx:run, api.ts:call]
 - The module subscribes to `tool.call`, which the repository's AGENTS.md says turns Code Mode off [register.tsx:register]
 
 ## Side Effects
