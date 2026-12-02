@@ -31,7 +31,7 @@ export type FileExplorerPreview = { path: string; text: string; isMarkdown: bool
 /** Where the person is in the pane: the root, what is expanded, the cursor, and the mode shown. */
 export type FileExplorerView = {
   root: string
-  /** True when `/file-explorer <path>` chose the root, so a cwd change leaves it. */
+  /** True when `/file-explorer <path>` or the header's `up` action chose the root, so a cwd change leaves it. */
   isPinned: boolean
   expanded: string[]
   /** The path under the cursor in the tree, or null before the first row. */
