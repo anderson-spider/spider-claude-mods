@@ -15,7 +15,7 @@ content is a comment and `export {}`.
 
 ## Side Effects
 
-- None. The comment's "no session state" refers to state the host persists. The hooks module still keeps in-memory state while it is loaded, and a JSONL ledger file. See [../hooks/EGM.md](../hooks/EGM.md).
+- None in this file. The hooks module still keeps in-memory state while it is loaded, and a JSONL ledger file. See [../hooks/EGM.md](../hooks/EGM.md).
 
 ## Verification
 

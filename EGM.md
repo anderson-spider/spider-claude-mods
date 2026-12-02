@@ -51,7 +51,7 @@ flowchart LR
 
 ## Global Side Effects
 
-- Network: GitLab REST v4 (gitlab), SonarQube API (sonarqube, read-only), Tailscale API v2 (tailscale, including writes that change tailnet state), `api.typesafe.ai` (subagent-effort, redacted briefs).
+- Network: GitLab REST v4 (gitlab), SonarQube API (sonarqube, read-only), Tailscale API v2 (tailscale, including writes that change tailnet state), `api.typesafe.ai` (subagent-effort, redacted briefs). Model requests through the host: session-hud's `$.model.fork` after a main turn that ends in an answer, only when `nextSteps` is on [plugins/session-hud/hooks/register.tsx:suggest].
 - Local processes: `git` (file-explorer, session-hud, gitlab, antigravity), `uname -s` and the configured editor or opener (file-explorer), `ssh -G` (gitlab), `agy` and `rm -rf` on its own worktree folders when `git worktree remove` fails or no repository is known (antigravity).
 - Disk writes outside the checkout: `~/.claude/subagent-effort/routes.jsonl` and its rotated `routes.1.jsonl` (subagent-effort); `$XDG_STATE_HOME/spider-antigravity` or `~/.local/state/spider-antigravity` with task records and worktrees (antigravity). No plugin edits files in the user's working tree; antigravity's `git worktree add --detach --lock` does register its worktrees in the repository's git metadata, and its `git add -A` in an implement worktree writes blobs into the shared object store [plugins/antigravity/cli/implement.ts:makeTaskWorktree, plugins/antigravity/cli/implement.ts:patchOf].
 - `plugins/*/.claude-plugin/types/` is written by an interactive Claude Code session that loads the plugin and is git-ignored.

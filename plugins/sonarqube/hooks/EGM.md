@@ -62,7 +62,7 @@ The Claude Code hooks module of the sonarqube plugin. `hooks.json` loads only `.
 - Reads the `user`, `project` and `local` settings through `$.settings.read` [register.tsx:accessIo]
 - Reads six environment variables through `$.env.get` [register.tsx:accessIo]
 - Disk reads only: `$.session.cwd()`, `$.fs.exists('<dir>/.git')` and `$.fs.read('<dir>/sonar-project.properties')`. Read errors count as absent [register.tsx:projectIo]
-- Network: HTTPS GET through `$.http.fetch` to the configured base. `sonarqube_branches` makes at most two requests and every other tool at most one. Nothing is written [api.ts:sonar, branches.ts:branches]
+- Network: HTTPS GET through `$.http.fetch` to the configured base. `sonarqube_branches` makes at most two requests and every other tool at most one. Nothing is written [register.tsx:run, api.ts:sonar, branches.ts:branches]
 
 ## Verification
 - Run: `pnpm --filter sonarqube test`, which runs `claude plugin test .` from the plugin folder (and `pnpm --filter sonarqube validate`, `pnpm --filter sonarqube typecheck`)

@@ -2,7 +2,7 @@
 
 ## Overview
 
-A Claude Code plugin that adds a `Files` pane. The pane shows a file tree that follows the files Claude reads, edits and searches, with git status, search, preview, editor opening and `@path` references. The plugin folder holds manifests (`.claude-plugin/plugin.json`, `package.json`), `tsconfig.json`, docs, and `tests/` (the shared host fake `tests/host.ts` and the `*.test.ts` files, run by `claude plugin test .`). All runtime code is a single hooks module in `hooks/`, and the shared state contract is in `types/`. Its user options are declared under `userConfig` in `.claude-plugin/plugin.json` and validated by `hooks/config.ts:configOf`.
+A Claude Code plugin that adds a `Files` pane. The pane shows a file tree that follows the files Claude reads, edits and searches, with git status, search, preview, editor opening and `@path` references. The plugin folder holds manifests (`.claude-plugin/plugin.json`, `package.json`), `tsconfig.json`, docs, and `tests/` (the shared host fake `tests/host.ts` and the `*.test.ts` files, run by `claude plugin test .`). All runtime code is in `hooks/`: one hooks module and the `rows.tsx` client module it mounts. The shared state contract is in `types/`. Its user options are declared under `userConfig` in `.claude-plugin/plugin.json` and validated by `hooks/config.ts:configOf`.
 
 ## Subdirectories & Boundaries
 

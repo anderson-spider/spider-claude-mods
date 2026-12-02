@@ -76,9 +76,9 @@ Layering:
 
 - Every URL is `https://<host>/api/v4`; project paths go through `encodeURIComponent`; a project-scoped call with no project throws `NoProjectError` [api.ts:gitlab]
 - A non-ok response throws `GitlabError`; its message is cut to 500 chars; `errorText` adds a per-status hint (401, 403 by method, 404, 405/406, 409) [api.ts:errorMessage, errors.ts:hint]
-- Redirects: at most 3 hops; `PRIVATE-TOKEN` is dropped when a hop changes origin [node.ts:nodeFetch, node.ts:REDIRECTS]
+- Redirects: at most 3 hops; `PRIVATE-TOKEN` is dropped on any hop whose origin differs from the original request's [node.ts:nodeFetch, node.ts:REDIRECTS]
 - `git` runs with a 10 s timeout, `ssh` with 5 s, both with a 1 MiB buffer [node.ts:nodeDeps]
-- Output is clipped at `MAX_CHARS = 60_000` with a hint; `perPage` above `MAX_PER_PAGE = 100` is an `InputError` [context.ts:clip, context.ts:paging]
+- `clip` cuts at `MAX_CHARS = 60_000` with a hint: MR `list` and `diff`, comment `list`, `unresolved` and `drafts`, label `list`, pipeline `jobs` and `wait`, job log `errors` and `full`; job log `tail` keeps its last lines within `MAX_CHARS`; other replies are not clipped [context.ts:clip, joblog.ts:numberedTail]; `perPage` above `MAX_PER_PAGE = 100` is an `InputError` [context.ts:paging]
 - `id()` accepts only positive safe integers or digit strings; `str()` rejects blank strings; `bool()` accepts only real booleans [context.ts:id, context.ts:str, context.ts:bool]
 - The current branch's MR is found only among open, non-fork MRs; zero matches is `NoMrError`, more than one is refused, never guessed [context.ts:mrIid]
 - Writes on an MR whose author is not the token's user are refused unless `allowOthers === true` [context.ts:writable]; this covers MR `update`, `approve`, `unapprove`, `rebase`, `merge`, every comment write (drafts included) and MR pipeline runs [mr.ts:mr, comments.ts:comment, pipelines.ts:run]
