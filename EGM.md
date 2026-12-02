@@ -43,7 +43,7 @@ flowchart LR
 
 ## Global Invariants
 
-- Plugins are independent: each has its own manifest and version, those with code have their own tests (gchat and github only `validate`), and none imports another plugin's code [plugins/*/package.json].
+- Plugins are independent: each has its own manifest and version, those with code have their own tests (gchat and github only `validate`), and none imports another plugin's code [plugins/*/.claude-plugin/plugin.json, plugins/*/package.json].
 - `schema.ts` is byte-identical across plugins that have it (`plugins/sonarqube/hooks`, `plugins/tailscale/hooks`, `plugins/gitlab/server`); edit one, copy to all, and each tool's `inputSchema` satisfies `SchemaFor` of its input type [AGENTS.md:Code rules].
 - A module hook on tool calls turns Code Mode off: file-explorer, sonarqube, subagent-effort and tailscale subscribe to `tool.call`; session-hud, gitlab, antigravity, gchat and github do not [AGENTS.md:Code rules].
 - Credentials (gitlab `tokens`, sonarqube url/token, subagent-effort `apiKey`, tailscale `apiKey`) count only as a whole source, never mixed; a source declared in project or local settings is refused; messages name the option or variable, never the value [AGENTS.md:Code rules, per-plugin contracts].
