@@ -25,8 +25,8 @@ The Claude Code hooks module of the session-hud plugin. `hooks.json` loads only 
   - `classic.PostModelSwitch`: applies `switched` with `cache_ttl`, `from_model` and `to_model`; a model change drops `cacheUsedAt` [card.ts:switched]
   - `classic.PostCompact`: applies `compactedNow`
   - `classic.CwdChanged`: runs `locate`
-  - `config.set` with `{ key: 'theme' }`: sets the palette
-  - `config.set` without a filter: re-reads the compaction window
+  - `config.set` with `{ key: 'theme' }`: sets the palette from `result.value`, unless the change was denied (`result.deny`)
+  - `config.set` without a filter: re-reads the compaction window, unless the change was denied
   - `ui.render` with `{ component: 'AbovePrompt' }`: draws the card
 - Host calls [register.tsx]:
   - Session: `$.session.usage`, `$.session.model`, `$.session.messages` and `$.session.cwd`
