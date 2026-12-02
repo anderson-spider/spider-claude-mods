@@ -1,6 +1,6 @@
 // Types plus `allOf`, a value-level identity: register.tsx may import this file without hiding a `$` call from the engine.
-// Every plugin's hooks/schema.ts is a byte-for-byte copy of scripts/plugin-template/hooks/schema.ts.tmpl
-// (scripts/check-consistency.mjs fails on a divergent copy).
+// Every plugin that has this file (hooks/schema.ts, or server/schema.ts in gitlab) keeps a byte-for-byte copy: edit one,
+// copy it to all.
 
 /** Every ordering of the union `U`, so a tuple of this type lists each member exactly once. Factorial: used for `required` only, meant for up to ~6 required keys. */
 type Permutations<U, A = U> = [U] extends [never] ? [] : A extends unknown ? [A, ...Permutations<Exclude<U, A>>] : never
