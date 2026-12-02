@@ -14,7 +14,8 @@
 > - Full round 26, under the criterion the owner then chose (false statement, citation that does not resolve or support, omitted export/event/tool/command/side effect; an omitted condition in a summary is polish), found one citation path and one wrong term in subagent-effort; #468 fixes them.
 > - Full round 27 on `main` at `795119c`: no finding in any of the eight groups, and the mechanical check reports 0 missing exports (604) and 0 unresolved citations (695).
 > - The comment on `FileExplorerView.isPinned` in `plugins/file-explorer/types/index.d.ts` named only `/file-explorer <path>`; #469 adds the header's `up` action, which pins the root too.
-> - The notes round 27 set aside as polish (an omitted condition in a summary) are under an independent second reading; any it rules a false statement is fixed in a later change and recorded here.
+> - An independent second reading of the notes round 27 set aside as polish ruled two of them false statements (antigravity/cli: git stdout over the limit is "never cut"; session-hud/hooks: an unreported figure is "never drawn as zero", which the edit and error counts break); #471 fixes both and sharpens eight more lines.
+> - Full round 28 over all 22 contracts, read with those fixes in place: six groups had no finding; session-hud/hooks and subagent-effort/hooks each had one false clause in a sentence just rewritten, fixed in #471. The ten lines edited after that reading were then checked clause by clause against the code by two fresh checkers: no finding. The mechanical check reports 0 missing exports (604) and 0 unresolved citations (705).
 >
 > The `file:line` references in this report came from the first pass, and several are wrong. The contracts cite by `[file:symbol]` instead. Keep this report as history only.
 
