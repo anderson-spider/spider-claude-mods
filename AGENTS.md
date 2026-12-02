@@ -5,7 +5,7 @@ Claude Code plugin marketplace; one plugin per `plugins/<name>/`. Most are funct
 ## Commands
 
 - Setup: Node from `.nvmrc`, `corepack enable`, `pnpm install` (pins the Claude Code CLI and TypeScript). Root: `pnpm check` = `validate` + `test` + `typecheck`; one plugin: `pnpm --filter <name> <script>`.
-- One Node test: `node --test --test-name-pattern=<regex> <file>` from the plugin folder.
+- One test: in `antigravity` and `gitlab`, `node --test --test-name-pattern=<regex> <file>` from the plugin folder. Hooks-module plugins run `claude plugin test <dir>`, which runs every test file under a folder and has no file or name filter; their tests import `claude-code/testing`, which only that command supplies.
 - Typecheck needs the git-ignored `.claude-plugin/types/`, which only an interactive session writes: run `claude --plugin-dir plugins/<name>` and `/exit` before the first typecheck, after a Claude Code update, or after an MCP integration change. That is also why CI skips typecheck.
 - `/reload-plugins` and `claude plugin details` report `0 hooks` for module plugins (they count only `hooks.json` command hooks); `claude plugin validate plugins/<name>` lists a module's events and `$` calls; a module that fails to load leaves a line in `claude --debug`.
 - Tests run against host fakes, so a Claude Code update can break a plugin with every test green. Check real behavior with `claude --plugin-dir plugins/<name>`.

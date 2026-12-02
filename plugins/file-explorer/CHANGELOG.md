@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.4 (2026-12-02)
+
+### Bug Fixes
+
+* the `parseStatus` comment names `--untracked-files=normal`, the flag `register.tsx` runs
+
 ## [0.4.3](https://github.com/anderson-spider/spider-claude-mods/compare/file-explorer-v0.4.2...file-explorer-v0.4.3) (2026-11-10)
 
 

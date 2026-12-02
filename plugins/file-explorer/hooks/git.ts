@@ -34,7 +34,7 @@ export function codeOf(x: string, y: string): GitCode {
 }
 
 /**
- * `git status --porcelain=v1 -b -z --untracked-files=all` under the repository at `top` (paths in its output are
+ * `git status --porcelain=v1 -b -z --untracked-files=normal` under the repository at `top` (paths in its output are
  * relative to the top). A rename's second field, the old path, is skipped.
  */
 export function parseStatus(text: string, top: string): Omit<GitStatus, 'lines' | 'dirs'> {
