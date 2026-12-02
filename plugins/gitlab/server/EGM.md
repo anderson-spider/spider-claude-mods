@@ -35,7 +35,7 @@ Layering:
 
 ### Module exports
 
-- `server(deps: ServerDeps): Server`, `folderOf(roots)`, types `CallContext {cwd, progress}`, `Server {receive}`, `ServerDeps {write, call, log?, rootsTimeoutMs?}` [mcp.ts:server]
+- `server(deps: ServerDeps): Server`, `folderOf(roots)`, `PROTOCOL`, types `CallContext {cwd, progress}`, `Server {receive}`, `ServerDeps {write, call, log?, rootsTimeoutMs?}` [mcp.ts:server]
 - `run(deps, tool, input, options): Promise<Reply>`; types `Deps {git, ssh, fetch, env, settings, clock}`, `Options {tokens?, defaultHost?}`, `Reply {text, isError?}`, `Tool = (ctx, input) => Promise<string>` [run.ts:run]
 - `nodeDeps(cwd, beat): Deps`, `nodeFetch(url, init, fetcher?)`, `settingsAt(cwd, read?)` [node.ts:nodeDeps]
 - `gitlab(fetch, host, project, token): Api`; `GitlabError(status, message, method)`, `NoProjectError`, `errorMessage`, `nextPage`; types `Fetch`, `FetchResponse`, `Query`, `Page`, `Api` [api.ts:gitlab]
@@ -69,7 +69,7 @@ Layering:
 - Invalid JSON gets `-32700` with id `null`; an unknown method with an id gets `-32601`; an unknown tool name gets `-32602`; non-object arguments become `{}` [mcp.ts:server]
 - A tool that throws is logged to stderr and answered with a generic `isError` text, never a stack [mcp.ts:server]
 - `tools/call` is not awaited, so calls run concurrently [mcp.ts:server]
-- The working folder comes from the client's first root (`roots[0]`) only when it is a `file://` URI, requested only when the client supports roots, once and again after `notifications/roots/list_changed`; the request times out after `rootsTimeoutMs` (default 2000 ms); a timeout or a non-`file://` first root falls back to the last known folder, then `process.cwd()` [mcp.ts:folderOf, mcp.ts:server, main.ts:mcp]
+- The working folder comes from the client's first root (`roots[0]`) only when it is a `file://` URI, requested only when the client supports roots, on each call until a `file://` first root is found and again after `notifications/roots/list_changed`; the request times out after `rootsTimeoutMs` (default 2000 ms); a timeout or a non-`file://` first root falls back to the last known folder, then `process.cwd()` [mcp.ts:folderOf, mcp.ts:server, main.ts:mcp]
 - Progress notifications are sent only when `_meta.progressToken` is a string or number [mcp.ts:server]
 
 ### API and input handling
@@ -113,6 +113,7 @@ Layering:
   - Comment writes: `POST`/`PUT` on notes, discussions and draft_notes, `PUT .../draft_notes/:id/publish`, `POST .../draft_notes/bulk_publish` [comments.ts:comment, comments.ts:draft]
   - Label writes: `POST /labels` (directly or through `createMissingLabels`) [labels.ts:ensureLabel]
   - Pipeline writes: `POST merge_requests/:iid/pipelines`, `POST /pipeline`, `POST /jobs/:id/retry|cancel|play`, `POST /pipelines/:id/retry|cancel` [pipelines.ts:run, pipelines.ts:pipeline]
+  - A redirect (a job log in object storage) is followed as `GET` to its `Location`, any origin, at most 3 hops, without `PRIVATE-TOKEN` to an origin other than the request's [node.ts:nodeFetch]
 - Sleeps through `setTimeout` while polling a pipeline, for up to 30 minutes [node.ts:nodeDeps, pipelines.ts:wait]
 
 ## Verification

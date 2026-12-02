@@ -2,7 +2,7 @@
 
 ## Overview
 
-The file-explorer hooks module. `hooks.json` (`{ "modules": ["./register.tsx"] }`) loads `register.tsx`, the only file that touches the host (`$`). It registers the hooks, does the I/O (`$.fs`, `$.process.run`, `$.clock`, `$.ui`, `$.prompt`), keeps the pane state in host atoms, and renders the `Files` pane. `rows.tsx` is a client module that draws the tree rows and their shimmer on the terminal and desktop surfaces. Every other file is a pure helper: the caller passes in the data and the time, and the helper returns values or `Effect` descriptors for `register.tsx` to carry out. The state shapes come from [`../types/EGM.md`](../types/EGM.md).
+The file-explorer hooks module. `hooks.json` (`{ "modules": ["./register.tsx"] }`) loads `register.tsx`, the only file that touches the host (`$`). It registers the hooks, does the I/O (`$.command`, `$.fs`, `$.process.run`, `$.clock`, `$.ui`, `$.prompt`), keeps the pane state in host atoms, and renders the `Files` pane. `rows.tsx` is a client module that draws the tree rows and their shimmer on the terminal and desktop surfaces. Every other file is a pure helper: the caller passes in the data and the time, and the helper returns values or `Effect` descriptors for `register.tsx` to carry out. The state shapes come from [`../types/EGM.md`](../types/EGM.md).
 
 ## Interface
 
@@ -10,7 +10,7 @@ The file-explorer hooks module. `hooks.json` (`{ "modules": ["./register.tsx"] }
 
 - `register: Register`, the module export: `(on, options)` builds `held` state from `configOf(options)` [register.tsx:register]
 - Hooks registered with `on(...)` [register.tsx:register]:
-  - `session.start`: registers the command, clears `editing`, keeps or resets the view, starts the timers, auto-opens the pane
+  - `session.start`: registers the command, clears `editing`, keeps or resets the view, starts the timers, auto-opens the pane when `autoOpen` is on
   - `session.end`: cancels the timers
   - `command.run` `{ command: 'file-explorer' }`: handles the args `close`, `refresh`, `hidden`, `unpin`, `<folder>` (pins it as the root), or none; `<folder>` and none open and focus the pane
   - `classic.SessionStart`: adds `${gitDir}/index` and `${gitDir}/HEAD` to `watchPaths`
@@ -45,7 +45,7 @@ The file-explorer hooks module. `hooks.json` (`{ "modules": ["./register.tsx"] }
 - A `tool.call` hook turns Code Mode off for the session (repo `AGENTS.md` code rules) [register.tsx:register(tool.call)]
 - The `editing` entry is removed in a `finally` after `next(e)`, and `editing` is reset to `[]` on `session.start` [register.tsx:register(tool.call,session.start)]
 - `prompt.mention` reveals the path only when the mention was not denied, did not come from a subagent (`e.agentId === undefined`), and the view is not in `preview` mode [register.tsx:register(prompt.mention)]
-- A commit is detected from the `commit` verb that `shellEffects` reads after skipping git's global options, never from a text pattern. The commit's files come from `git show` and are capped at 50 [register.tsx:touched,markCommitted, activity.ts:shellEffects]
+- A commit is detected from the `commit` verb that `shellEffects` reads after skipping git's global options, never from a text pattern. The commit's files come from `git show` and are capped at 50. An `init` or `clone` verb drops the cached repo [register.tsx:touched,markCommitted, activity.ts:shellEffects]
 - Every git call is prefixed with `git --no-optional-locks -c core.fsmonitor=false`, and `diff`/`show` add `--no-ext-diff --no-textconv` [register.tsx:GIT,refreshGit,markCommitted]
 - Git status runs 300 ms after the last trigger (`GIT_DEBOUNCE_MS`), and only one run at a time (`gitBusy`/`gitAgain`). `git: 'off'` or a folder outside a repo sets `git` to `null`. Numstat runs only when `git: 'full'` [register.tsx:scheduleGit,refreshGit]
 - Processes run by argv only, with timeouts: rev-parse 5 s, status/diff/ls-files 15 s, show 10 s, editor 10 s, `uname` 3 s [register.tsx:repoOf,refreshGit,buildIndex,markCommitted,openExternally]
@@ -64,6 +64,7 @@ The file-explorer hooks module. `hooks.json` (`{ "modules": ["./register.tsx"] }
 
 ## Side Effects
 
+- Command: `$.command.register` of `file-explorer` on every `session.start` [register.tsx:register(session.start)]
 - File system reads: `$.fs.list` and `$.fs.stat` for listings, link targets and mtime checks; `$.fs.list` for the search index walk outside a repo; `$.fs.read` for preview [register.tsx:listDir,refreshDirs,buildIndex,showPreview,register(command.run)]
 - Processes (`$.process.run`): `git rev-parse --show-cdup --absolute-git-dir`; `git status --porcelain=v1 -b -z --untracked-files=normal`; `git diff --no-ext-diff --no-textconv --numstat -z HEAD`; `git show --no-ext-diff --no-textconv --name-only --pretty=format: -z HEAD`; `git ls-files -co --exclude-standard -z`; `uname -s` once, skipped for drive-letter roots; and the editor or platform opener argv, run with `cwd` set to the file's folder [register.tsx:repoOf,refreshGit,markCommitted,buildIndex,openExternally]
 - Timers: `$.clock.after` for the git debounce and the flash end; `$.clock.every` for the `refreshSeconds` check and the 60 s age redraw [register.tsx:scheduleGit,scheduleFlash,register(session.start)]

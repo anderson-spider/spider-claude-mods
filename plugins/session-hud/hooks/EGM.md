@@ -61,7 +61,7 @@ The Claude Code hooks module of the session-hud plugin. `hooks.json` loads only 
   - Next-step labels: only after `clean` [steps.ts:parseSteps, register.tsx:register]
 - `clean` drops text that holds Unicode tag characters. Otherwise it strips ANSI/OSC escapes, folds whitespace to single spaces, strips control, format, unassigned, private-use and surrogate code points, variation selectors and blank fillers, keeps at most 3 combining marks in a row, then truncates by code point with `…` [steps.ts:clean]
 - Next steps:
-  - Asked only for main turns with `reason === 'answer'` and at least 80 trimmed characters [steps.ts:earnsSteps]
+  - Asked only for main turns with `reason === 'answer'` and at least 80 trimmed characters [register.tsx:register, steps.ts:earnsSteps]
   - Offered only while `steps` is still loading for the same `turnId` [steps.ts:offered]
   - At most 4 steps; labels are cut to 48 code points and prompts to 600 [steps.ts:parseSteps]
   - A slash step must name a command from `$.command.list()`; when that list fails, slash steps go unchecked [steps.ts:namesKnownCommand, steps.ts:parseSteps, register.tsx:suggest]

@@ -33,7 +33,7 @@ The Claude Code hooks module of the tailscale plugin. `hooks.json` loads only `.
   - it has an empty or `.` segment, other than one trailing slash
   - its URL pathname changes when parsed
 - `forbidden` refuses only `DELETE /tailnet/{tailnet}` (whole-tailnet deletion) [api.ts:forbidden]
-- Headers: `Authorization: Bearer <key>` and `Accept: application/json`, plus `If-Match` when `ifMatch` is non-empty. A string body is sent as-is, as `application/json` if it parses as JSON and as `application/hujson` otherwise. Any other body is sent through `JSON.stringify` [api.ts:buildInit]
+- Headers: `Authorization: Bearer <key>` and `Accept: application/json`, plus `If-Match` when `ifMatch` is non-empty. A string body is sent as-is, as `application/json` if it parses as JSON and as `application/hujson` otherwise. Any other body is sent through `JSON.stringify` as `application/json`; no body, no `Content-Type` [api.ts:buildInit]
 - Read redaction drops `machineKey`, `nodeKey`, `tailnetLockKey`, `secret`, `s3SecretAccessKey`, `token` and any key ending in `Key`, `Secret` or `Token`. Redaction runs before `fields` picking, and a body that is not JSON passes through unchanged [api.ts:REDACTED_FIELDS, api.ts:isSecret, api.ts:transform]
 - Output is `HTTP <status>`, then `ETag` when present, then the body. A body past `MAX_CHARS = 60_000` is cut there and gets a newline plus `…(truncated; use "fields" to request less)`, and `isError` is set when the response is not `ok` [api.ts:format]
 - A throwing fetch returns `Call failed: <message>` with `isError` [api.ts:call]

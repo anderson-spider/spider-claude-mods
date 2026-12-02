@@ -37,7 +37,7 @@ The Claude Code hooks module of the sonarqube plugin. `hooks.json` loads only `.
 - Credential order: the `url`/`token` options first. With neither option set, the first whole environment pair is used: `SPIDER_PLUGIN_OPTION_SONARQUBE_URL`/`_TOKEN`, then `SONARQUBE_URL`/`SONARQUBE_TOKEN`, then `SONAR_URL`/`SONAR_TOKEN`. A url and a token never come from different sources [access.ts:pick, access.ts:ENV_PAIRS]
 - Only one option set refuses the call with `half-option`, without falling back to the environment. No whole source refuses it with `none` [access.ts:pick]
 - The token must match `/^[\x21-\x7e]{1,512}$/` after trimming (`bad-token`). The url must parse as `https:` with no credentials, query or hash (`bad-url`). The base is the origin plus the pathname without trailing slashes, so a context path is kept [access.ts:checkToken, access.ts:checkUrl]
-- Settings are read only after a whole, valid source is picked. A value that project or local settings declare and user settings do not refuses the call with `repo-option` or `repo-env`. A settings read that throws refuses it with `unreadable` [access.ts:resolveAccess, access.ts:repoChose]
+- Settings are read only after a whole, valid source is picked. A url or token value of the picked source that project or local settings declare and user settings do not refuses the call with `repo-option` or `repo-env`. A settings read that throws refuses it with `unreadable` [access.ts:resolveAccess, access.ts:repoChose]
 - `OFF_TEXT` messages name options and variables, never the url or token values [access.ts:OFF_TEXT]
 - Every request is a GET to a fixed `ENDPOINTS` path. Inputs set only query parameters [api.ts:urlOf, api.ts:ENDPOINTS]
 - Requests carry `Authorization: Basic btoa(token + ':')` and `Accept: application/json` [api.ts:sonar]
@@ -62,7 +62,7 @@ The Claude Code hooks module of the sonarqube plugin. `hooks.json` loads only `.
 - Reads the `user`, `project` and `local` settings through `$.settings.read` [register.tsx:accessIo]
 - Reads six environment variables through `$.env.get` [register.tsx:accessIo]
 - Disk reads only: `$.session.cwd()`, `$.fs.exists('<dir>/.git')` and `$.fs.read('<dir>/sonar-project.properties')`. Read errors count as absent [register.tsx:projectIo]
-- Network: HTTPS GET through `$.http.fetch` to the configured base. `sonarqube_branches` makes two requests and every other tool makes one. Nothing is written [api.ts:sonar, branches.ts:branches]
+- Network: HTTPS GET through `$.http.fetch` to the configured base. `sonarqube_branches` makes at most two requests and every other tool at most one. Nothing is written [api.ts:sonar, branches.ts:branches]
 
 ## Verification
 - Run: `pnpm --filter sonarqube test`, which runs `claude plugin test .` from the plugin folder (and `pnpm --filter sonarqube validate`, `pnpm --filter sonarqube typecheck`)
