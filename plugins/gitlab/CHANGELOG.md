@@ -4,7 +4,7 @@
 
 ### Bug Fixes
 
-* the `schema.ts` header comment names the copies it must match, instead of a template file that does not exist
+* the `schema.ts` header comment names the copies it must match, instead of a template file that does not exist ([#460](https://github.com/anderson-spider/spider-claude-mods/pull/460))
 
 ## 0.9.0 (2026-11-17)
 

@@ -4,7 +4,7 @@
 
 ### Bug Fixes
 
-* the `parseStatus` comment names `--untracked-files=normal`, the flag `register.tsx` runs
+* the `parseStatus` comment names `--untracked-files=normal`, the flag `register.tsx` runs ([#460](https://github.com/anderson-spider/spider-claude-mods/pull/460))
 
 ## [0.4.3](https://github.com/anderson-spider/spider-claude-mods/compare/file-explorer-v0.4.2...file-explorer-v0.4.3) (2026-11-10)
 
