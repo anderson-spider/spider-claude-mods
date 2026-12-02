@@ -30,7 +30,7 @@ than `register.tsx` is a pure module; the ones that need host access take it inj
 
 ### Effort selection (`effort.ts`, `caps.ts`)
 
-- `[effort.ts:assessEffort(io, { task, keys, home, root })]` returns a `Choice`. It resolves the key, then asks Jev `QUESTION` about the head of the task (`TASK_CHARS` = 800). When the task is longer, it also asks, in parallel, about up to `FULL_CHARS` (4000) characters. The level is `min(max(head, full), head + MAX_RAISE)`. A failure of the head's call, or Jev being off, gives `effort: null` with a `jevReason`; a failure of the full call is dropped and the head's level decides.
+- `[effort.ts:assessEffort(io, { task, keys, home, root })]` returns a `Choice`. It resolves the key, then asks Jev `QUESTION` about the head of the redacted task (`TASK_CHARS` = 800, `[effort.ts:clipped]`). When the redacted task is longer, it also asks, in parallel, about up to `FULL_CHARS` (4000) characters. The level is `min(max(head, full), head + MAX_RAISE)`. A failure of the head's call, or Jev being off, gives `effort: null` with a `jevReason`; a failure of the full call is dropped and the head's level decides.
 - `[effort.ts:distribution]` and `[effort.ts:levelOf]` validate Jev's `reasoning.probabilities` and pick the level with the lowest expected penalty under `POLICY` (`{ under: 1, over: 1.5 }`). Ties go to the lower level.
 - `[effort.ts:clipped(text, key, ctx, chars?)]` replaces the key with `REDACTED`, runs `redact`, and cuts the result to `chars`.
 - Constants:
@@ -54,7 +54,7 @@ than `register.tsx` is a pure module; the ones that need host access take it inj
 ### Jev client (`jev.ts`)
 
 - `[jev.ts:createJev(io, key, { model, breaker?, gate?, deadlineMs?, holdMs?, answerIds? })]` returns an `AskFn`. Each call that passes the key check, the gate and the breaker (else `config`, `busy` or `breaker`, with no request) sends `POST` to `JEV_URL` (`https://api.typesafe.ai/v1/systemone`) with the headers `Authorization: Bearer <key>` and `Content-Type: application/json`, and the body `{ model, state, questions }`. Whatever the attempts throw is rethrown as a `JevFailure` (`[jev.ts:classifyFailure]`); a throw of the injected `now` or `timer` when the call starts, before that `try`, is not converted.
-- `[jev.ts:createBreaker(now, opts?)]` opens after `BREAKER_FAILURES` (3) failures that count, stays open for `BREAKER_PAUSE_MS` (5 min), then lets one probe through. `[jev.ts:createGate(max = MAX_CONCURRENT)]` caps calls in flight at 4.
+- `[jev.ts:createBreaker(now, opts?)]` opens after `BREAKER_FAILURES` (3) failures that count with no success between them (a success resets the count), stays open for `BREAKER_PAUSE_MS` (5 min), then lets one probe through. `[jev.ts:createGate(max = MAX_CONCURRENT)]` caps calls in flight at 4.
 - `[jev.ts:parseBody]` keeps only `answers` and the token counts in `usage`. `[jev.ts:classifyFailure]` maps an error to a `JevFailure` and to whether it counts against the breaker.
 - `[jev.ts:JevFailure]` is the error type. `[jev.ts:JevFailureReason]` is `'http' | 'timeout' | 'network' | 'malformed' | 'breaker' | 'busy' | 'config'`.
 - Constants: `JEV_DEADLINE_MS` (3000), `SLOT_HOLD_MS` (60000), `RETRY_MIN_LEFT_MS` (1000).
@@ -70,7 +70,7 @@ than `register.tsx` is a pure module; the ones that need host access take it inj
 
 ### Redaction (`redact.ts`)
 
-- `[redact.ts:redact(text, { home, root })]` runs `redactSecrets` and then rewrites paths. A path under the root becomes relative to it, a path under home becomes `~` or `~/<path>`, any other path of two or more segments becomes `<path>`, and a single-segment path (`/tmp`) stays unless it is glued to a flag (`-I/tmp` becomes `-I<path>`, `[redact.ts:mapAbsolute]`). The home username becomes `<user>` only when it has 3 or more characters and is not in `GENERIC_USERNAMES`.
+- `[redact.ts:redact(text, { home, root })]` runs `redactSecrets` and then rewrites absolute paths (a plain relative path such as `a/b/c.ts` stays, and a literal `~/a/b` becomes `~/<path>`). A path under the root becomes relative to it, a path under home becomes `~` or `~/<path>`, any other POSIX path of two or more segments becomes `<path>`, and a single-segment one (`/tmp`) stays unless it is glued to a flag (`-I/tmp` becomes `-I<path>`, `[redact.ts:mapAbsolute]`). A Windows drive path (even the single-segment `C:\tmp`) or a UNC path (`\\host\share\f`) becomes `<path>`. The home username becomes `<user>` only when it has 3 or more characters and is not in `GENERIC_USERNAMES`.
 - `[redact.ts:redactSecrets(text)]` replaces private keys, known token shapes, URL userinfo, auth headers, Bearer and Basic credentials, presigned URL parameters, secret-named assignments and CLI flags with `[redacted]`, and emails with `<email>`.
 - `[redact.ts:head(text, n)]` returns the first `n` characters, adds `…` only when it cut the text, and never splits a surrogate pair.
 - Placeholders: `REDACTED`, `PATH_PLACEHOLDER`, `EMAIL_PLACEHOLDER`, `USER_PLACEHOLDER`. Type: `RedactContext`.
@@ -106,7 +106,7 @@ than `register.tsx` is a pure module; the ones that need host access take it inj
 
 ## Side Effects
 
-- Network: `$.http.fetch` POSTs to Jev at `https://api.typesafe.ai/v1/systemone` (`[register.tsx:io]`, `[jev.ts:createJev]`). A rated `Agent` call sends up to 4 requests (the head call and, for a longer task, the full call, each retried at most once); a call that comes back and finds its entry in `asked` reuses the cached choice and sends none, and `/subagent-effort-eval` sends requests for every brief of the named split (all of `EVAL_BRIEFS` when none is named) in every round (`[register.tsx:evaluate]`). A fetch cannot be aborted, so after a timeout it keeps holding a gate slot for up to `SLOT_HOLD_MS`.
+- Network: `$.http.fetch` POSTs to Jev at `https://api.typesafe.ai/v1/systemone` (`[register.tsx:io]`, `[jev.ts:createJev]`). A rated `Agent` call sends up to 4 requests (the head call and, for a longer task, the full call, each retried at most once); a call that comes back and finds its entry in `asked` reuses the cached choice and sends none, and `/subagent-effort-eval` sends up to 4 requests (none while Jev is off or its own breaker is open) for every brief of the named split (all of `EVAL_BRIEFS` when none is named) in every round (`[register.tsx:evaluate]`). A fetch cannot be aborted, so after a timeout it keeps holding a gate slot for up to `SLOT_HOLD_MS`.
 - Filesystem: `$.fs.exists`, `$.fs.read` and `$.fs.write` on `~/.claude/subagent-effort/routes.jsonl` and `routes.1.jsonl` (`[register.tsx:files]`, `[ledger.ts:appendLine]`, `[ledger.ts:readAll]`). Each append rewrites the whole file. Nothing is written when `HOME` is unset.
 - Host reads:
   - `$.env.get` for `HOME`, `SPIDER_PLUGIN_OPTION_SUBAGENT_EFFORT_API_KEY` and `JEV_API_KEY`.
