@@ -23,7 +23,7 @@ than `register.tsx` is a pure module; the ones that need host access take it inj
   - `on('turn.complete', {})`: records the outcome line of a background subagent run that it tracked earlier.
   - `on('command.run', { command: EVAL_COMMAND })`: returns `{ text }` from `evaluate(...)`.
   - `on('command.run', { command: STATS_COMMAND })`: returns the Jev access status line followed by `formatSummary(summarize(parseLedger(readAll(...))))`.
-- `[register.tsx:STATS_COMMAND]` is `'subagent-effort-stats'` and `[register.tsx:EVAL_COMMAND]` is `'subagent-effort-eval'` (arguments `[1-5] [dev|holdout]`). Each has a `*_DESCRIPTION` constant.
+- `[register.tsx:STATS_COMMAND]` is `'subagent-effort-stats'` and `[register.tsx:EVAL_COMMAND]` is `'subagent-effort-eval'` (arguments `[1-5] [dev|holdout]`). Each has a description constant, `[register.tsx:STATS_DESCRIPTION]` and `[register.tsx:EVAL_DESCRIPTION]`.
 - `[register.tsx:DEFAULT_TYPE]` is `'general-purpose'`, used when `subagent_type` is empty.
 - `[register.tsx:ASK_AGAIN]` is `2`, the most times one call is sent back.
 - `[register.tsx:askText(effort, cappedFor?)]` builds the refusal text, which names the effort to come again with (Jev's pick after the cap, and the agent type when the cap lowered it) and asks the model to call `Agent` again with the same input.
