@@ -1,0 +1,80 @@
+# session-hud/hooks
+
+## Overview
+The Claude Code hooks module of the session-hud plugin. `hooks.json` loads only `./register.tsx`, which subscribes to host events and makes every `$` call. The other files are pure helpers:
+- `card.ts`: state transitions
+- `layout.ts` and `view.ts`: drawing
+- `usage.ts`: rate-limit pace and cache share
+- `palette.ts`: colour palette
+- `steps.ts`: next steps and text cleaning
+- `workspace.ts`: git workspace parsing
+
+`steps.ts` adapts two MIT plugins. Their notice is in `LICENSE.next-steps.txt`.
+
+## Interface
+- `hooks.json`: `{ "modules": ["./register.tsx"] }` [hooks.json:modules]
+- `register: Register`, called as `(on, options)`. It reads `options.cacheTtl` through `ttlOf` (only `'5m'` or `'1h'`) and enables next steps only when `options.nextSteps === true` [register.tsx:register, register.tsx:ttlOf]
+- State atoms of plugin `session-hud`: `card` (default `EMPTY`), `now` (0), `palette` (`'theme'`) and `steps` (`HIDDEN`) [register.tsx:card, register.tsx:nowAtom, register.tsx:paletteAtom, register.tsx:stepsAtom]
+- Event handlers [register.tsx:register]:
+  - `session.start`: starts the 30 s ticker, then runs `prime` and `locate`
+  - `session.end`: cancels the timers and clears the counted tool ids
+  - `session.measure`: starts the 30 s ticker, applies `measured` and writes `now`
+  - `turn.start`: hides the steps, applies `began` and `timed`, and starts the 1 s clock
+  - `turn.step` (generator): counts tool uses, applies `stepped`, and applies `cacheUsed` when the cache was touched
+  - Two `turn.complete` handlers: one stops the 1 s clock, applies `completed`, counts tools and re-locates; the other calls `suggest`
+  - `classic.PostModelSwitch`: applies `switched` with `cache_ttl`, `from_model` and `to_model`; a model change drops `cacheUsedAt` [card.ts:switched]
+  - `classic.PostCompact`: applies `compactedNow`
+  - `classic.CwdChanged`: runs `locate`
+  - `config.set` with `{ key: 'theme' }`: sets the palette
+  - `config.set` without a filter: re-reads the compaction window
+  - `ui.render` with `{ component: 'AbovePrompt' }`: draws the card
+- Host calls [register.tsx]:
+  - Session: `$.session.usage`, `$.session.model`, `$.session.messages` and `$.session.cwd`
+  - Configuration and commands: `$.config.list` and `$.command.list`
+  - Clock and processes: `$.clock.every`, `$.clock.now` and `$.process.run`
+  - Model and prompt: `$.model.fork`, `$.prompt.suggest` and `$.prompt.fill`
+  - UI: `$.ui.copy`, `$.ui.toast`, `$.ui.log` and `$.ui.resolve`
+- Helper exports:
+  - `card.ts`: `EMPTY`, `HISTORY = 2`, `measured`, `stepped`, `switched`, `compactedNow`, `windowed`, `began`, `timed`, `completed`, `touchedCache`, `cacheUsed`, `unseen`, `counted` and `located`; types `Measured` and `ToolUse` [card.ts]
+  - `layout.ts`: `CONTEXT_ALERT = 85`, `BAR_WIDTH`, `BAR_CELLS`, `barSvg`, `sentOf`, `barCells`, `lastTurnCells`, `cacheLine` and `layoutView`; types `Drawing`, `Piece`, `Group`, `CardLines`, `Draw` and `LayoutSnapshot` [layout.ts]
+  - `view.ts`: `seg`, `modelName`, `tokens`, `finite`, `contextOf`, `cacheCells`, `headCells`, `workspaceCells`, `LABELS`, `shownLimits` and `turnCells`; types `Style`, `Segment` and `Row` [view.ts]
+  - `usage.ts`: `WINDOW_MS`, `paceOf`, `cacheShare` and `span`; type `Pace` [usage.ts]
+  - `palette.ts`: `paletteOf` and `paint`; types `Palette` and `Paint` [palette.ts]
+  - `steps.ts`: `MAX_STEPS = 4`, `MIN_ANSWER_CHARS = 80`, `HIDDEN`, `clean`, `skillList`, `forkPrompt`, `parseSteps`, `earnsSteps`, `offered` and `isCommand` [steps.ts]
+  - `workspace.ts`: `REV_PARSE`, `BRANCH`, `workspaceOf` and `sameWorkspace` [workspace.ts]
+- State types come from [../types/EGM.md](../types/EGM.md).
+
+## Invariants
+- Code Mode stays available: the module registers no tool-call event (`tool.call`, `tool.run`, `agent.spawn`, and the like). Tool counts come from `$.session.messages()` [register.tsx:countTools]
+- Subagent and teammate events change nothing: turn handlers require `e.agentId === undefined`, and `PostCompact` requires `e.agent_id === undefined` [register.tsx:register]
+- Observation never changes host answers. Handlers return `next(e)` unchanged. Detached work runs in `observe`, which logs "session-hud: observation failed" to debug on error [register.tsx:observe]
+- Rendering never hides other plugins. It reads only atoms and always draws `below` (from `next(e)`) under the card. It returns `below` alone when `hasSurvey` is set, when there are no lines, or on error [register.tsx:register]
+- The busy dot needs `turnStartedAt !== undefined && e.props.isWorking` [register.tsx:register, view.ts:headCells]. The steps section is never drawn while `e.props.isWorking` [register.tsx:register]
+- The context percent is `tokens / window`. The window is the host's compaction window (`rawMaxTokens` from `$.session.usage({ breakdown: 'summary' })`) when it is positive, else `card.context.window`. When tokens or window are unusable, the host's `context.percent` is drawn instead. The bar turns to danger at 85% [view.ts:contextOf, register.tsx:readWindow, layout.ts:CONTEXT_ALERT]
+- The cache TTL is never guessed. It comes from `classic.PostModelSwitch` or, only when none was reported, from the `cacheTtl` option [register.tsx:ttlOf, card.ts:switched]
+- A figure the host did not report is left out, never drawn as zero: values pass `finite` checks before they are stored or drawn [card.ts:measured, view.ts:finite, view.ts:contextOf]
+- Only figures reach the screen, along with these names:
+  - Model ids: only `claude-(opus|sonnet|haiku|fable)-N...` ids or aliases are named; anything else is drawn as `?` [view.ts:modelName]
+  - Efforts: only `low`, `medium`, `high`, `xhigh` or `max` [view.ts:headCells]
+  - Workspace: shown as folder names, never as a whole path [workspace.ts:workspaceOf]
+  - Rate limits: only `five_hour` (5h) and `seven_day` (7d) [view.ts:shownLimits]
+- `clean` drops text that holds Unicode tag characters. Otherwise it strips ANSI/OSC escapes, folds whitespace to single spaces, strips control, format, unassigned, private-use and surrogate code points, variation selectors and blank fillers, keeps at most 3 combining marks in a row, then truncates by code point with `…` [steps.ts:clean]
+- Next steps:
+  - Asked only for main turns with `reason === 'answer'` and at least 80 trimmed characters [steps.ts:earnsSteps]
+  - Offered only while `steps` is still loading for the same `turnId` [steps.ts:offered]
+  - At most 4 steps; labels are cut to 48 code points and prompts to 600 [steps.ts:parseSteps]
+  - A slash step must name a command from `$.command.list()`; when that list fails, slash steps go unchecked [steps.ts:namesKnownCommand, steps.ts:parseSteps, register.tsx:suggest]
+- A pressed step only fills the prompt box through `$.prompt.fill` and is never sent. Without a composer it is copied through `$.ui.copy` [register.tsx:fill]
+- Tool counting reads the last 50 messages and counts each `tool_use_id` once. The counted set is bounded at 1000. Edits count successful `Write`, `Edit` and `NotebookEdit` calls, and errors count `isError` [register.tsx:countTools, card.ts:counted]
+- Git output is used only on exit code 0. Git calls time out after 5000 ms [register.tsx:git]
+
+## Side Effects
+- Runs read-only `git --no-optional-locks` subprocesses (`rev-parse ...` and `branch --show-current`). They run on session start, every 30 s, on main `turn.complete` and on `classic.CwdChanged` [register.tsx:git, register.tsx:locate]
+- Calls `$.model.fork` (a model request that shares the prompt cache) after a qualifying main turn, only when `nextSteps` is true [register.tsx:suggest]
+- Writes the `card`, `now`, `palette` and `steps` atoms through `update`, and holds timers and a counted-id set in module memory [register.tsx:Held]
+- Creates `$.clock.every` timers: the 30 s ticker (from `session.start` or `session.measure`) and the 1 s clock during main turns (from `turn.start`, or from `prime` after a reload mid-turn). The 1 s clock stops on main `turn.complete`; both are cancelled on `session.end` [register.tsx:ensureTicker, register.tsx:startFast, register.tsx:stopFast, register.tsx:prime]
+- Changes the prompt and UI: `$.prompt.suggest` with the first step, `$.prompt.fill`, `$.ui.copy`, `$.ui.toast` [register.tsx:suggest, register.tsx:fill], and debug `$.ui.log` on a failed observation or render [register.tsx:observe, register.tsx:register]
+- No direct disk or network access: all I/O goes through `$` [register.tsx]
+
+## Verification
+- Run: `pnpm --filter session-hud test` (and `pnpm --filter session-hud validate`, `pnpm --filter session-hud typecheck`)

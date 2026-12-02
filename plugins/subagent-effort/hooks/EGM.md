@@ -1,0 +1,129 @@
+# subagent-effort hooks
+
+## Overview
+
+The Claude Code hooks module of the `subagent-effort` plugin. `hooks.json` loads one
+module, `./register.tsx`, which intercepts every native `Agent` tool call, asks Jev
+(an external rating API) to rate the task brief, and refuses a call whose `effort`
+differs from Jev's pick, telling the model to call again with that effort. It never
+rewrites the call. It also keeps a local JSONL ledger of decisions and outcomes and
+registers two slash commands: one for stats and one for evaluation. Every file other
+than `register.tsx` is a pure module that takes injected host access (`EffortIo`,
+`KeyIo`, `JevIo`, `FileIo`).
+
+## Interface
+
+### Entry point and host wiring (`register.tsx`)
+
+- `[hooks.json:modules]` declares `["./register.tsx"]`.
+- `[register.tsx:register]` is the `Register` entry point. It reads `options.caps` (through `capsOf`) and `options.apiKey`, and registers these handlers:
+  - `on('session.start')`: registers the commands `STATS_COMMAND` and `EVAL_COMMAND` through `$.command.register`, and writes a debug log listing any ignored caps entries.
+  - `on('tool.call', { tool: 'Agent' })`: the routing handler. See Invariants.
+  - `on('turn.complete', {})`: records the outcome line of a background subagent run that it tracked earlier.
+  - `on('command.run', { command: EVAL_COMMAND })`: returns `{ text }` from `evaluate(...)`.
+  - `on('command.run', { command: STATS_COMMAND })`: returns the Jev access status line followed by `formatSummary(summarize(parseLedger(readAll(...))))`.
+- `[register.tsx:STATS_COMMAND]` is `'subagent-effort-stats'` and `[register.tsx:EVAL_COMMAND]` is `'subagent-effort-eval'` (arguments `[1-5] [dev|holdout]`). Each has a `*_DESCRIPTION` constant.
+- `[register.tsx:DEFAULT_TYPE]` is `'general-purpose'`, used when `subagent_type` is empty.
+- `[register.tsx:ASK_AGAIN]` is `2`, the most times one call is sent back.
+- `[register.tsx:askText(effort, cappedFor?)]` builds the refusal text, which names Jev's effort and asks the model to call `Agent` again with the same input.
+
+### Effort selection (`effort.ts`, `caps.ts`)
+
+- `[effort.ts:assessEffort(io, { task, keys, home, root })]` returns a `Choice`. It resolves the key, then asks Jev `QUESTION` about the head of the task (`TASK_CHARS` = 800). When the task is longer, it also asks, in parallel, about up to `FULL_CHARS` (4000) characters. The level is `min(max(head, full), head + MAX_RAISE)`. A failure of the head's call, or Jev being off, gives `effort: null` with a `jevReason`; a failure of the full call is dropped and the head's level decides.
+- `[effort.ts:distribution]` and `[effort.ts:levelOf]` validate Jev's `reasoning.probabilities` and pick the level with the lowest expected penalty under `POLICY` (`{ under: 1, over: 1.5 }`). Ties go to the lower level.
+- `[effort.ts:clipped(text, key, ctx, chars?)]` replaces the key with `REDACTED`, runs `redact`, and cuts the result to `chars`.
+- Constants:
+  - `[effort.ts:CALIBRATION]` is `4`.
+  - `[effort.ts:JEV_MODEL]` is `'jev-1.13.0'`.
+  - `[effort.ts:EFFORTS]` is `['low','medium','high','xhigh']`.
+  - `[effort.ts:MAX_RAISE]` is `1`.
+  - `[effort.ts:JEV_INPUT_USD_PER_MTOK]` is `0.042`, used by `jevCostOf(usage)` as an estimate.
+- Types: `Effort`, `Choice`, `JevReason`, `EffortIo`.
+- `[caps.ts:Caps]` is the type of the parsed caps.
+- `[caps.ts:capsOf(option)]` parses `type=effort` pairs separated by commas. An empty option uses `DEFAULT_CAPS` (`Explore=medium,web-fetch=medium,claude-code-guide=low,statusline-setup=low`), and `none` gives no caps. It returns `{ caps, invalid }`.
+- `[caps.ts:capped(effort, agentType, caps)]` lowers an effort to the agent type's cap, if one is set.
+
+### Key resolution (`key.ts`)
+
+- `[key.ts:resolveAccess(io, sources)]` returns either `{ key, source }` or `{ off }`. It uses `pickSource`, then `checkKey`, then `repoDeclares`.
+- `[key.ts:ENV_NAMES]` is `['SPIDER_PLUGIN_OPTION_SUBAGENT_EFFORT_API_KEY', 'JEV_API_KEY']`. `[key.ts:pickEnv]` returns the first one that is set and not blank.
+- `[key.ts:OFFS]` is `['no-key','bad-key','unreadable-settings','repo-declared-key']`. Related symbols: `isOff` and `OFF_TEXT`, a user-facing message for each reason.
+- Also exported: `checkKey`, `pickSource`, `declaresOption`, `repoDeclares`, `PLUGIN`, `OPTION`, and the types `KeyIo`, `KeySource`, `KeySources`, `Off`, `Access`.
+
+### Jev client (`jev.ts`)
+
+- `[jev.ts:createJev(io, key, { model, breaker?, gate?, deadlineMs?, holdMs?, answerIds? })]` returns an `AskFn`. Each call sends `POST` to `JEV_URL` (`https://api.typesafe.ai/v1/systemone`) with the headers `Authorization: Bearer <key>` and `Content-Type: application/json`, and the body `{ model, state, questions }`. It throws only `JevFailure`.
+- `[jev.ts:createBreaker(now, opts?)]` opens after `BREAKER_FAILURES` (3) failures that count, stays open for `BREAKER_PAUSE_MS` (5 min), then lets one probe through. `[jev.ts:createGate(max = MAX_CONCURRENT)]` caps calls in flight at 4.
+- `[jev.ts:parseBody]` keeps only `answers` and the token counts in `usage`. `[jev.ts:classifyFailure]` maps an error to a `JevFailure` and to whether it counts against the breaker.
+- `[jev.ts:JevFailure]` is the error type. `[jev.ts:JevFailureReason]` is `'http' | 'timeout' | 'network' | 'malformed' | 'breaker' | 'busy' | 'config'`.
+- Constants: `JEV_DEADLINE_MS` (3000), `SLOT_HOLD_MS` (60000), `RETRY_MIN_LEFT_MS` (1000).
+- Types: `JevIo`, `JevInit`, `JevResponse`, `Breaker`, `Gate`, `Answers`, `JevUsage`, `JevReply`, `AskFn`, `JevOptions`.
+
+### Ledger and stats (`ledger.ts`)
+
+- `[ledger.ts:LEDGER_FILE]` is `'.claude/subagent-effort/routes.jsonl'` under `HOME`. `[ledger.ts:ledgerPath(home)]` builds the full path, and `[ledger.ts:rotatedPath]` gives the `.1.jsonl` name of the previous generation.
+- `[ledger.ts:decisionLine]` builds a `DecisionLine` (`kind: 'decision'`, with `calibration`, `source` from `SOURCES` = `['jev','off']`, `received`, `effort`, `cap`, levels, Jev time, tokens and cost, and `sentBack`). `[ledger.ts:afterAgentCall]` and `[ledger.ts:afterTurn]` build an `OutcomeLine` (`kind: 'outcome'`, foreground or background `mode`, `status` from `STATUSES`, `errorClass` from `ERROR_CLASSES` via `errorClassOf`).
+- `[ledger.ts:appendLine]` appends one line, one write at a time. `[ledger.ts:readAll]` returns the rotated generation followed by the current file. `[ledger.ts:parseLedger]` reads lines back.
+- `[ledger.ts:summarize]` and `[ledger.ts:formatSummary]` produce the stats text. They group runs by `familyOf(model)/effort` and by agent type, and leave out groups with fewer than `MIN_RUNS` (3) runs.
+- Also exported: `runsInBackground`, `createPending(limit = 200)`, `usd`, `ROTATE_AT` (2,000,000 characters), and the types `Line`, `DecisionInput`, `Source`, `Status`, `ErrorClass`, `Context`, `TurnEnd`, `FileIo`, `Summary`, `Group`, `JevSpend`.
+
+### Redaction (`redact.ts`)
+
+- `[redact.ts:redact(text, { home, root })]` runs `redactSecrets` and then rewrites paths. A path under the root becomes relative to it, a path under home becomes `~` or `~/<path>`, any other path of two or more segments becomes `<path>`, and a single-segment path (`/tmp`) stays. The home username becomes `<user>` only when it has 3 or more characters and is not in `GENERIC_USERNAMES`.
+- `[redact.ts:redactSecrets(text)]` replaces private keys, known token shapes, URL userinfo, auth headers, Bearer and Basic credentials, presigned URL parameters, secret-named assignments and CLI flags with `[redacted]`, and emails with `<email>`.
+- `[redact.ts:head(text, n)]` returns the first `n` characters, adds `…` only when it cut the text, and never splits a surrogate pair.
+- Placeholders: `REDACTED`, `PATH_PLACEHOLDER`, `EMAIL_PLACEHOLDER`, `USER_PLACEHOLDER`. Type: `RedactContext`.
+
+### Evaluation (`evaluate.ts`, `eval-briefs.ts`)
+
+- `[eval-briefs.ts:EVAL_BRIEFS]` holds 20 fixed briefs: 12 in the `dev` split and 8 in `holdout`. Each brief has an `expected` level from 0 to 3. Types: `EvalBrief`, `EvalSplit`.
+- `[evaluate.ts:evalArgs(args)]` reads `[rounds 1-MAX_ROUNDS] [dev|holdout]` (`MAX_ROUNDS` = 5, `DEFAULT_ROUNDS` = 3).
+- `[evaluate.ts:rated]` gives each brief a `Rated` result with a `Verdict` (`hit|over|under|failed|partial`). `[evaluate.ts:formatEval]` renders the table, the verdict counts and the cost estimate.
+
+## Invariants
+
+- `[register.tsx:on('tool.call')]` never modifies the `Agent` input. The handler either returns `{ deny: askText(...) }` or calls `next(e)` with the original event.
+- `[register.tsx:on('tool.call')]` passes these calls through without a rating: fork calls (`agentType === 'fork'`) and calls whose `prompt` is not a non-blank string.
+- `[register.tsx:on('tool.call')]` refuses a call only when Jev's pick, after the agent type's cap (`capped`), differs from `call.effort`. It refuses the same call (`askedKey` = type + description + prompt) at most `ASK_AGAIN` times; after that the call goes as it came. When a call comes back, the cached choice in `asked` is reused, so Jev is not asked again.
+- `[register.tsx:on('tool.call').catch]`, `[effort.ts:assessEffort]`: if Jev is off, the head's Jev call fails, or routing fails, the call goes as it came (`effort: null`, `next(e)`).
+- `[register.tsx:pool]`: one breaker and one gate are shared by every routed call in a load. `[register.tsx:evaluate]` uses its own breaker and gate, records nothing, and applies no caps.
+- `[caps.ts:capped]`: a cap only lowers Jev's pick and never raises it. It applies only to an effort Jev picked.
+- `[effort.ts:EFFORTS]`: `max` is never picked. `[effort.ts:CALIBRATION]` must be bumped when `QUESTION`, `EFFORTS`, `POLICY` or the way the head and full ratings combine changes. The stats compare head and full ratings, and sent-back counts, only for the current calibration.
+- `[effort.ts:clipped]`: only redacted text leaves the machine, and the key is removed before redaction and truncation.
+- `[key.ts:pickSource]`: the `apiKey` option takes precedence over `SPIDER_PLUGIN_OPTION_SUBAGENT_EFFORT_API_KEY`, which takes precedence over `JEV_API_KEY`. A non-blank but invalid option does not fall back to the environment.
+- `[key.ts:resolveAccess]`: a key that the `project` or `local` settings declare for the source in use is refused (`repo-declared-key`). If those settings cannot be read, the result is `unreadable-settings`.
+- `[key.ts:checkKey]`: a key must match `KEY_SHAPE` (1-512 printable ASCII characters, no spaces).
+- `[key.ts:OFF_TEXT]`: messages never include a key value.
+- `[jev.ts:createJev]`: the key is sent only in the `Authorization` header. One 3 s deadline covers all attempts. There is at most one retry, only for a network error or for status 429/500/502/503/504/529, and only if at least 1 s is left. The retry pause is capped at 1 s.
+- `[jev.ts:classifyFailure]`: `malformed` and HTTP 400/422 do not count against the breaker.
+- `[jev.ts:once]`, `[jev.ts:parseBody]`: fetch error messages and response metadata are dropped.
+- `[ledger.ts:decisionLine]`: a ledger line never holds the task, a prompt, an answer, a path or a key. Every field is projected one by one; string fields must match `/^[A-Za-z0-9._:-]+$/` within a length cap.
+- `[ledger.ts:errorClassOf]`: host error text is stored only as its class.
+- `[ledger.ts:appendLine]`: a ledger that cannot be read is never overwritten. Before an append would make the file longer than `ROTATE_AT`, the current file moves to `routes.1.jsonl`. Only one previous generation is kept.
+- `[ledger.ts:afterAgentCall]`: a denied call or a permission denial produces no outcome line.
+- `[redact.ts]` is pure, never throws, and uses only regular expressions that run in linear time on hostile input (some quantifiers are open-ended, such as `{16,}`). When in doubt it redacts more.
+
+## Side Effects
+
+- Network: `$.http.fetch` POSTs to Jev at `https://api.typesafe.ai/v1/systemone` (`[register.tsx:io]`, `[jev.ts:createJev]`). A rated `Agent` call sends up to 4 requests (the head call and, for a longer task, the full call, each retried at most once); a call that comes back after a refusal reuses the cached choice and sends none, and `/subagent-effort-eval` sends requests for every brief in every round. A fetch cannot be aborted, so after a timeout it keeps holding a gate slot for up to `SLOT_HOLD_MS`.
+- Filesystem: `$.fs.exists`, `$.fs.read` and `$.fs.write` on `~/.claude/subagent-effort/routes.jsonl` and `routes.1.jsonl` (`[register.tsx:files]`, `[ledger.ts:appendLine]`, `[ledger.ts:readAll]`). Each append rewrites the whole file. Nothing is written when `HOME` is unset.
+- Host reads:
+  - `$.env.get` for `HOME`, `SPIDER_PLUGIN_OPTION_SUBAGENT_EFFORT_API_KEY` and `JEV_API_KEY`.
+  - `$.settings.read({ source: 'project' | 'local' })`.
+  - `$.session.root()` and `$.session.surfaces()`.
+  - `$.clock.now()` and `$.clock.after(ms, fn)`.
+- Host UI and commands:
+  - `$.command.register` for the two commands.
+  - `$.ui.log(..., { to: 'debug' })` for routing decisions, failures and ignored caps.
+  - `$.ui.toast(...)` once per off reason per load (`[register.tsx:warnOff]`).
+- In-memory state:
+  - At module level: `pool` (the Jev breaker and gate, `[register.tsx:pool]`) and the `tail` promise that serializes appends (`[ledger.ts:tail]`).
+  - Per registration: `asked` (an LRU of 100 entries), `background` (`createPending(200)`) and `warned`.
+  - All of it is lost when the plugin reloads.
+- Using any `tool.call` hook turns Code Mode off for the session (repository rule in `AGENTS.md`).
+
+## Verification
+
+- Run: `pnpm --filter subagent-effort test` (`claude plugin test .`)
+- Also: `pnpm --filter subagent-effort validate` and `pnpm --filter subagent-effort typecheck`. `typecheck` needs the git-ignored `.claude-plugin/types/` folder, which an interactive `claude --plugin-dir plugins/subagent-effort` session writes.
+- Single test: none. `claude plugin test .` takes a folder and has no file or name filter, and `node --test <file>` does not work because the tests import `claude-code/testing`, which only `claude plugin test` supplies.
