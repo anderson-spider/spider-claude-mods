@@ -2,7 +2,7 @@
 
 ## Overview
 
-A stdio MCP server that Claude Code starts from `../.mcp.json` (`node ${CLAUDE_PLUGIN_ROOT}/server/main.ts`). It exposes six GitLab tools to the main agent over JSON-RPC 2.0 on stdin/stdout. For each call it resolves the GitLab host, token and project from the repository's git remote and the plugin options, then calls the GitLab REST API v4. Node runs the `.ts` files through type stripping; there is no build step.
+A stdio MCP server that Claude Code starts from `../.mcp.json` (`node ${CLAUDE_PLUGIN_ROOT}/server/main.ts`). It exposes six GitLab tools to the main agent over JSON-RPC 2.0 on stdin/stdout. For each call it resolves the GitLab host, token and project from the call's `host` and `project` inputs, the repository's git remote and the plugin options (or their environment variables), then runs the tool against the GitLab REST API v4; a host, token or project refusal ends the call before the tool runs [run.ts:run]. Node runs the `.ts` files through type stripping; there is no build step.
 
 Layering:
 

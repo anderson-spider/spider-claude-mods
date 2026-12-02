@@ -4,8 +4,9 @@
 
 The Claude Code hooks module of the `subagent-effort` plugin. `hooks.json` loads one
 module, `./register.tsx`, which intercepts every native `Agent` tool call, asks Jev
-(an external rating API) to rate the task brief (forks and blank prompts excepted), and
-refuses a call whose `effort` differs from Jev's pick after the agent type's cap, at most
+(an external rating API) to rate the task brief (not for a fork, a blank prompt or a call
+that comes back to its cached pick, nor while Jev is off, its breaker is open or its gate
+is full), and refuses a call whose `effort` differs from Jev's pick after the agent type's cap, at most
 `ASK_AGAIN` times per call, telling the model to call again with that effort. It never
 rewrites the call. It also keeps a local JSONL ledger of decisions and outcomes and
 registers two slash commands: one for stats and one for evaluation. Every file other
@@ -21,8 +22,8 @@ than `register.tsx` is a pure module; the ones that need host access take it inj
   - `on('session.start')`: registers the commands `STATS_COMMAND` and `EVAL_COMMAND` through `$.command.register`, and writes a debug log listing any ignored caps entries.
   - `on('tool.call', { tool: 'Agent' })`: the routing handler. See Invariants.
   - `on('turn.complete', {})`: records the outcome line of a background subagent run that it tracked earlier.
-  - `on('command.run', { command: EVAL_COMMAND })`: returns `{ text }` from `evaluate(...)`.
-  - `on('command.run', { command: STATS_COMMAND })`: returns the Jev access status line followed by `formatSummary(summarize(parseLedger(readAll(...))))`.
+  - `on('command.run', { command: EVAL_COMMAND })`: returns `{ text }` from `evaluate(...)`, or a fixed text when it throws.
+  - `on('command.run', { command: STATS_COMMAND })`: returns the Jev access status line followed by `formatSummary(summarize(parseLedger(readAll(...))))`, or by a fixed text when `HOME` is unset or the records cannot be read (that text alone when reading `HOME` throws).
 - `[register.tsx:STATS_COMMAND]` is `'subagent-effort-stats'` and `[register.tsx:EVAL_COMMAND]` is `'subagent-effort-eval'` (arguments `[1-5] [dev|holdout]`). Each has a description constant, `[register.tsx:STATS_DESCRIPTION]` and `[register.tsx:EVAL_DESCRIPTION]`.
 - `[register.tsx:DEFAULT_TYPE]` is `'general-purpose'`, used when `subagent_type` is empty.
 - `[register.tsx:ASK_AGAIN]` is `2`, the most times one call is sent back.
@@ -63,7 +64,7 @@ than `register.tsx` is a pure module; the ones that need host access take it inj
 ### Ledger and stats (`ledger.ts`)
 
 - `[ledger.ts:LEDGER_FILE]` is `'.claude/subagent-effort/routes.jsonl'` under `HOME`. `[ledger.ts:ledgerPath(home)]` builds the full path, and `[ledger.ts:rotatedPath]` gives the `.1.jsonl` name of the previous generation.
-- `[ledger.ts:decisionLine]` builds a `DecisionLine` (`kind: 'decision'`, with `calibration`, `source` from `SOURCES` = `['jev','off']`, `received`, `effort`, `cap`, levels, Jev time, tokens and cost, and `sentBack`). `[ledger.ts:afterAgentCall]` and `[ledger.ts:afterTurn]` build an `OutcomeLine` (`kind: 'outcome'`, foreground or background `mode`, `status` from `STATUSES`, `errorClass` from `ERROR_CLASSES` via `errorClassOf`).
+- `[ledger.ts:decisionLine]` builds a `DecisionLine` (`kind: 'decision'`, with `calibration`, `source` from `SOURCES` = `['jev','off']`, `received`, `effort`, `cap`, levels, Jev time, tokens and cost, and `sentBack`). `[ledger.ts:afterAgentCall]` and `[ledger.ts:afterTurn]` build an `OutcomeLine` (`kind: 'outcome'`, foreground or background `mode`, `status` from `STATUSES`, `errorClass` from `ERROR_CLASSES` via `errorClassOf`). `afterAgentCall` builds one only for a completed foreground run or a returned error other than a permission denial; a background launch that names its `agentId` gives `{ launched: agentId }`, and anything else gives `null`.
 - `[ledger.ts:appendLine]` appends one line, one write at a time. `[ledger.ts:readAll]` returns the rotated generation followed by the current file. `[ledger.ts:parseLedger]` reads lines back.
 - `[ledger.ts:summarize]` and `[ledger.ts:formatSummary]` produce the stats text. They group runs by `familyOf(model)/effort` and by agent type, and leave out groups with fewer than `MIN_RUNS` (3) runs.
 - Also exported: `runsInBackground`, `createPending(limit = 200)`, `usd`, `ROTATE_AT` (2,000,000 characters), and the types `Line`, `DecisionInput`, `Source`, `Status`, `ErrorClass`, `Context`, `TurnEnd`, `FileIo`, `Summary`, `Group`, `JevSpend`.
