@@ -67,7 +67,8 @@ Layering:
 ### MCP transport
 
 - Invalid JSON gets `-32700` with id `null`; an unknown method with an id gets `-32601`; an unknown tool name gets `-32602`; non-object arguments become `{}` [mcp.ts:server]
-- A tool that throws is logged to stderr and answered with a generic `isError` text, never a stack [mcp.ts:server]
+- A tool that throws is answered by `run`, unlogged, as an `isError` text: an `InputError` message as is, a `GitlabError` through `errorText`, `NoProjectError` as a request to name the project, anything else as `Call to <host> failed: <message>` [run.ts:run]
+- A `call` that rejects (an error `run` did not turn into a reply) is logged to stderr and answered with a generic `isError` text, never a stack [mcp.ts:server]
 - `tools/call` is not awaited, so calls run concurrently [mcp.ts:server]
 - The working folder comes from the client's first root (`roots[0]`) only when it is a `file://` URI, requested only when the client supports roots, on each call until a `file://` first root is found and again after `notifications/roots/list_changed`; the request times out after `rootsTimeoutMs` (default 2000 ms); a timeout or a non-`file://` first root falls back to the last known folder, then `process.cwd()` [mcp.ts:folderOf, mcp.ts:server, main.ts:mcp]
 - Progress notifications are sent only when `_meta.progressToken` is a string or number [mcp.ts:server]
@@ -77,7 +78,7 @@ Layering:
 - Every URL is `https://<host>/api/v4`; project paths go through `encodeURIComponent`; a project-scoped call with no project throws `NoProjectError` [api.ts:gitlab]
 - A non-ok response throws `GitlabError`; its message is cut to 500 chars; `errorText` adds a per-status hint (401, 403 by method, 404, 405/406, 409) [api.ts:errorMessage, errors.ts:hint]
 - Redirects: at most 3 hops; `PRIVATE-TOKEN` is dropped on any hop whose origin differs from the original request's [node.ts:nodeFetch, node.ts:REDIRECTS]
-- `git` runs with a 10 s timeout, `ssh` with 5 s, both with a 1 MiB buffer [node.ts:nodeDeps]
+- `git` runs with a 10 s timeout, `ssh` with 5 s, both with a 1 MiB buffer [node.ts:nodeDeps, node.ts:processRun]
 - `clip` cuts at `MAX_CHARS = 60_000` with a hint: MR `list` and `diff`, comment `list`, `unresolved` and `drafts`, label `list`, pipeline `jobs` and `wait`, job log `errors` and `full`; job log `tail` keeps its last lines within `MAX_CHARS`; other replies are not clipped [context.ts:clip, joblog.ts:numberedTail]; `perPage` above `MAX_PER_PAGE = 100` is an `InputError` [context.ts:paging]
 - `id()` accepts only positive safe integers or digit strings; `str()` rejects blank strings; `bool()` accepts only real booleans [context.ts:id, context.ts:str, context.ts:bool]
 - The current branch's MR is found only among open, non-fork MRs; zero matches is `NoMrError`, more than one is refused, never guessed [context.ts:mrIid]

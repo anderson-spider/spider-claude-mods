@@ -46,8 +46,8 @@ The Claude Code hooks module of the session-hud plugin. `hooks.json` loads only 
 
 ## Invariants
 - Code Mode stays available: the module registers no tool-call event (`tool.call`, `tool.run`, `agent.spawn`, and the like). Tool counts come from `$.session.messages()` [register.tsx:countTools]
-- Subagent and teammate events change nothing: turn handlers require `e.agentId === undefined`, and `PostCompact` requires `e.agent_id === undefined` [register.tsx:register]
-- Observation never changes host answers. Handlers return `next(e)` unchanged. Detached work runs in `observe`, which logs "session-hud: observation failed" to debug on error [register.tsx:observe]
+- Subagent and teammate turns and compactions change nothing: turn handlers require `e.agentId === undefined`, and `PostCompact` requires `e.agent_id === undefined` [register.tsx:register]
+- Observation never changes host answers. Every handler except `ui.render` returns the result of `next(e)` unchanged. Detached work runs in `observe`, which logs "session-hud: observation failed" to debug on error [register.tsx:observe]
 - Rendering never hides other plugins. It reads only atoms and always draws `below` (from `next(e)`) under the card. It returns `below` alone when `hasSurvey` is set, when there are no lines, or on error [register.tsx:register]
 - The busy dot needs `turnStartedAt !== undefined && e.props.isWorking` [register.tsx:register, view.ts:headCells]. The steps section is never drawn while `e.props.isWorking` [register.tsx:register]
 - The context percent is `tokens / window`. The window is the host's compaction window (`rawMaxTokens` from `$.session.usage({ breakdown: 'summary' })`) when it is positive, else `card.context.window`. When tokens or window are unusable, the host's `context.percent` is drawn instead. The bar turns to danger at 85% [view.ts:contextOf, register.tsx:readWindow, layout.ts:CONTEXT_ALERT]

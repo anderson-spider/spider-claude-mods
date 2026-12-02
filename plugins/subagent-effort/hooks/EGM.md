@@ -4,8 +4,9 @@
 
 The Claude Code hooks module of the `subagent-effort` plugin. `hooks.json` loads one
 module, `./register.tsx`, which intercepts every native `Agent` tool call, asks Jev
-(an external rating API) to rate the task brief, and refuses a call whose `effort`
-differs from Jev's pick, telling the model to call again with that effort. It never
+(an external rating API) to rate the task brief (forks and blank prompts excepted), and
+refuses a call whose `effort` differs from Jev's pick after the agent type's cap, at most
+`ASK_AGAIN` times per call, telling the model to call again with that effort. It never
 rewrites the call. It also keeps a local JSONL ledger of decisions and outcomes and
 registers two slash commands: one for stats and one for evaluation. Every file other
 than `register.tsx` is a pure module; the ones that need host access take it injected
@@ -25,7 +26,7 @@ than `register.tsx` is a pure module; the ones that need host access take it inj
 - `[register.tsx:STATS_COMMAND]` is `'subagent-effort-stats'` and `[register.tsx:EVAL_COMMAND]` is `'subagent-effort-eval'` (arguments `[1-5] [dev|holdout]`). Each has a `*_DESCRIPTION` constant.
 - `[register.tsx:DEFAULT_TYPE]` is `'general-purpose'`, used when `subagent_type` is empty.
 - `[register.tsx:ASK_AGAIN]` is `2`, the most times one call is sent back.
-- `[register.tsx:askText(effort, cappedFor?)]` builds the refusal text, which names Jev's effort and asks the model to call `Agent` again with the same input.
+- `[register.tsx:askText(effort, cappedFor?)]` builds the refusal text, which names the effort to come again with (Jev's pick after the cap, and the agent type when the cap lowered it) and asks the model to call `Agent` again with the same input.
 
 ### Effort selection (`effort.ts`, `caps.ts`)
 
@@ -52,7 +53,7 @@ than `register.tsx` is a pure module; the ones that need host access take it inj
 
 ### Jev client (`jev.ts`)
 
-- `[jev.ts:createJev(io, key, { model, breaker?, gate?, deadlineMs?, holdMs?, answerIds? })]` returns an `AskFn`. Each call sends `POST` to `JEV_URL` (`https://api.typesafe.ai/v1/systemone`) with the headers `Authorization: Bearer <key>` and `Content-Type: application/json`, and the body `{ model, state, questions }`. It throws only `JevFailure`.
+- `[jev.ts:createJev(io, key, { model, breaker?, gate?, deadlineMs?, holdMs?, answerIds? })]` returns an `AskFn`. Each call that passes the key check, the gate and the breaker (else `config`, `busy` or `breaker`, with no request) sends `POST` to `JEV_URL` (`https://api.typesafe.ai/v1/systemone`) with the headers `Authorization: Bearer <key>` and `Content-Type: application/json`, and the body `{ model, state, questions }`. It throws only `JevFailure`.
 - `[jev.ts:createBreaker(now, opts?)]` opens after `BREAKER_FAILURES` (3) failures that count, stays open for `BREAKER_PAUSE_MS` (5 min), then lets one probe through. `[jev.ts:createGate(max = MAX_CONCURRENT)]` caps calls in flight at 4.
 - `[jev.ts:parseBody]` keeps only `answers` and the token counts in `usage`. `[jev.ts:classifyFailure]` maps an error to a `JevFailure` and to whether it counts against the breaker.
 - `[jev.ts:JevFailure]` is the error type. `[jev.ts:JevFailureReason]` is `'http' | 'timeout' | 'network' | 'malformed' | 'breaker' | 'busy' | 'config'`.
@@ -69,7 +70,7 @@ than `register.tsx` is a pure module; the ones that need host access take it inj
 
 ### Redaction (`redact.ts`)
 
-- `[redact.ts:redact(text, { home, root })]` runs `redactSecrets` and then rewrites paths. A path under the root becomes relative to it, a path under home becomes `~` or `~/<path>`, any other path of two or more segments becomes `<path>`, and a single-segment path (`/tmp`) stays. The home username becomes `<user>` only when it has 3 or more characters and is not in `GENERIC_USERNAMES`.
+- `[redact.ts:redact(text, { home, root })]` runs `redactSecrets` and then rewrites paths. A path under the root becomes relative to it, a path under home becomes `~` or `~/<path>`, any other path of two or more segments becomes `<path>`, and a single-segment path (`/tmp`) stays unless it is glued to a flag (`-I/tmp` becomes `-I<path>`, `[redact.ts:mapAbsolute]`). The home username becomes `<user>` only when it has 3 or more characters and is not in `GENERIC_USERNAMES`.
 - `[redact.ts:redactSecrets(text)]` replaces private keys, known token shapes, URL userinfo, auth headers, Bearer and Basic credentials, presigned URL parameters, secret-named assignments and CLI flags with `[redacted]`, and emails with `<email>`.
 - `[redact.ts:head(text, n)]` returns the first `n` characters, adds `…` only when it cut the text, and never splits a surrogate pair.
 - Placeholders: `REDACTED`, `PATH_PLACEHOLDER`, `EMAIL_PLACEHOLDER`, `USER_PLACEHOLDER`. Type: `RedactContext`.
@@ -94,7 +95,7 @@ than `register.tsx` is a pure module; the ones that need host access take it inj
 - `[key.ts:resolveAccess]`: a key that the `project` or `local` settings declare for the source in use is refused (`repo-declared-key`). If those settings cannot be read, the result is `unreadable-settings`.
 - `[key.ts:checkKey]`: a key must match `KEY_SHAPE` (1-512 printable ASCII characters, no spaces).
 - `[key.ts:OFF_TEXT]`: messages never include a key value.
-- `[jev.ts:createJev]`: the key is sent only in the `Authorization` header. One 3 s deadline covers all attempts. There is at most one retry, only for a network error or for status 429/500/502/503/504/529, and only if at least 1 s is left. The retry pause is capped at 1 s.
+- `[jev.ts:createJev]`, `[jev.ts:attempts]`: the key is sent only in the `Authorization` header. One 3 s deadline covers all attempts. There is at most one retry, only for a network error or for status 429/500/502/503/504/529, and only if at least 1 s is left. The retry pause is capped at 1 s.
 - `[jev.ts:classifyFailure]`: `malformed` and HTTP 400/422 do not count against the breaker.
 - `[jev.ts:once]`, `[jev.ts:parseBody]`: fetch error messages and response metadata are dropped.
 - `[ledger.ts:decisionLine]`: a ledger line never holds the task, a prompt, an answer, a path or a key. Every field is projected one by one: `tool_use_id`, `agentType`, `jevReason` (and `resolvedModel` on an outcome line, `[ledger.ts:outcome]`) must match `/^[A-Za-z0-9._:-]+$/` within a length cap (80, or 40 for `jevReason`), efforts must be known efforts, and `ts` is kept as the caller passes it.
