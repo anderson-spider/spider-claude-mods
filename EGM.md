@@ -1,0 +1,56 @@
+# spider-claude-mods Blueprint
+
+## System Overview
+
+Claude Code plugin marketplace (`.claude-plugin/marketplace.json`). Each plugin under `plugins/` is a pnpm workspace package that Claude Code loads on its own; plugins share no runtime code and never call each other. They reach the host in one of three ways:
+
+- **Hooks module** (`hooks/hooks.json` -> `hooks/register.tsx`): file-explorer, session-hud, sonarqube, subagent-effort, tailscale. The module gets host access only through `$` and registers handlers with `on(...)`.
+- **MCP server** (`.mcp.json` -> `server/main.ts` over stdio): gitlab.
+- **CLI on the Bash tool's PATH** (`bin/`): antigravity, called by its `delegate` skill.
+
+```mermaid
+flowchart LR
+  CC[Claude Code host]
+  subgraph hooks[Hooks modules]
+    FE[file-explorer]
+    HUD[session-hud]
+    SQ[sonarqube]
+    SE[subagent-effort]
+    TS[tailscale]
+  end
+  GL[gitlab MCP server]
+  AG[antigravity-delegate CLI]
+  CC -- "on(...) events, $ calls" --> hooks
+  CC -- "stdio JSON-RPC" --> GL
+  CC -- "Bash tool" --> AG
+  SQ -- "HTTPS GET" --> SonarQube[(SonarQube 9.x)]
+  SE -- "HTTPS POST" --> Jev[(api.typesafe.ai)]
+  TS -- "HTTPS" --> Tailscale[(api.tailscale.com/api/v2)]
+  GL -- "HTTPS" --> GitLab[(GitLab REST v4)]
+  AG -- "ACP over stdio" --> agy[agy CLI]
+  FE -- "git, editor" --> Proc[local processes]
+  HUD -- "git" --> Proc
+```
+
+## Subdirectories & System Boundaries
+
+- plugins: [./plugins/EGM.md](./plugins/EGM.md) - One folder per plugin; links each plugin's contract.
+
+## Global Invariants
+
+- Plugins are independent: each has its own manifest, version and tests, and none imports another plugin's code [plugins/*/package.json].
+- `schema.ts` is byte-identical across plugins that have it (`plugins/sonarqube/hooks`, `plugins/tailscale/hooks`, `plugins/gitlab/server`); edit one, copy to all, and each tool's `inputSchema` satisfies `SchemaFor` of its input type [AGENTS.md:Code rules].
+- A module hook on tool calls turns Code Mode off: file-explorer, sonarqube, subagent-effort and tailscale subscribe to `tool.call`; session-hud, gitlab and antigravity do not [AGENTS.md:Code rules].
+- Credentials (gitlab `tokens`, sonarqube url/token, subagent-effort `apiKey`, tailscale `apiKey`) count only as a whole source, never mixed; a source declared in project or local settings is refused; messages name the option or variable, never the value [AGENTS.md:Code rules, per-plugin contracts].
+- MCP servers read plugin options from `SPIDER_<PLUGIN>_OPTION_*` and delete them from their environment so child processes do not inherit them [plugins/gitlab/server/main.ts].
+
+## Global Side Effects
+
+- Network: GitLab REST v4 (gitlab), SonarQube API (sonarqube, read-only), Tailscale API v2 (tailscale, including writes that change tailnet state), `api.typesafe.ai` (subagent-effort, redacted briefs).
+- Local processes: `git` (file-explorer, session-hud, gitlab, antigravity), the configured editor or opener (file-explorer), `ssh -G` (gitlab), `agy` (antigravity).
+- Disk writes outside the checkout: `~/.claude/subagent-effort/routes.jsonl` (subagent-effort); `$XDG_STATE_HOME/spider-antigravity` or `~/.local/state/spider-antigravity` with task records and worktrees (antigravity). No plugin edits files in the user's working tree; antigravity's `git worktree add --detach --lock` does register its worktrees in the repository's git metadata [plugins/antigravity/cli/implement.ts:makeTaskWorktree].
+- `.claude-plugin/types/` is written by Claude Code when it loads a plugin and is git-ignored.
+
+## System Verification
+
+- Run: `pnpm check` (`validate` + `test` + `typecheck`); one plugin: `pnpm --filter <name> test`.
