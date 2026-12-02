@@ -52,9 +52,9 @@ The Claude Code hooks module of the session-hud plugin. `hooks.json` loads only 
 - The busy dot needs `turnStartedAt !== undefined && e.props.isWorking` [register.tsx:register, view.ts:headCells]. The steps section is never drawn while `e.props.isWorking` [register.tsx:register]
 - The context percent is `tokens / window`. The window is the host's compaction window (`rawMaxTokens` from `$.session.usage({ breakdown: 'summary' })`) when it is positive, else `card.context.window`. When tokens or window are unusable, the host's `context.percent` is drawn instead. The bar turns to danger at 85% [view.ts:contextOf, register.tsx:readWindow, layout.ts:CONTEXT_ALERT]
 - The cache TTL is never guessed. It comes from `classic.PostModelSwitch` or, only when none was reported, from the `cacheTtl` option [register.tsx:ttlOf, card.ts:switched]
-- A figure the host did not report is left out, never drawn as zero: values pass `finite` checks before they are stored or drawn [card.ts:measured, view.ts:finite, view.ts:contextOf]
+- A context, rate-limit or cache figure the host did not report is left out, never drawn as zero: these values pass `finite` checks before they are stored or drawn [card.ts:measured, view.ts:finite, view.ts:contextOf, usage.ts:cacheShare, view.ts:cacheCells]. The edit and error counts are the plugin's own tally and start at zero: the turn row, which is drawn only when the card has at least one other line, shows them even as `0 edits · 0 errors` [card.ts:EMPTY, view.ts:turnCells, layout.ts:layoutView]
 - Only figures reach the screen, along with these names:
-  - Model ids: only `claude-(opus|sonnet|haiku|fable)-N...` ids or aliases are named; anything else is drawn as `?` [view.ts:modelName]
+  - Model ids: only `claude-(opus|sonnet|haiku|fable)-N...` ids or aliases are named; any other id is drawn as `?`, and with no id the head is not drawn [view.ts:modelName, view.ts:headCells]
   - Efforts: only `low`, `medium`, `high`, `xhigh` or `max` [view.ts:headCells]
   - Workspace: folder names and the branch, each passed through `clean`, never a whole path [workspace.ts:workspaceOf, view.ts:workspaceCells]
   - Rate limits: only `five_hour` (5h) and `seven_day` (7d) [view.ts:shownLimits]

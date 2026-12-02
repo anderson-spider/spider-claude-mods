@@ -23,7 +23,7 @@ than `register.tsx` is a pure module; the ones that need host access take it inj
   - `on('tool.call', { tool: 'Agent' })`: the routing handler. See Invariants.
   - `on('turn.complete', {})`: records the outcome line of a background subagent run that it tracked earlier.
   - `on('command.run', { command: EVAL_COMMAND })`: returns `{ text }` from `evaluate(...)`, or a fixed text when it throws.
-  - `on('command.run', { command: STATS_COMMAND })`: returns the Jev access status line followed by `formatSummary(summarize(parseLedger(readAll(...))))`, or by a fixed text when `HOME` is unset or the records cannot be read (that text alone when reading `HOME` throws).
+  - `on('command.run', { command: STATS_COMMAND })`: returns the Jev access status line followed by `formatSummary(summarize(parseLedger(readAll(...))))`, or by `no home directory, so no routing records.` when `HOME` is unset, or by `the routing records could not be read.` when reading or summarizing the records throws; when reading `HOME` throws, the answer is `the routing records could not be read.` alone. The access line itself reads `Jev access in this session: could not be checked.` when resolving the access throws [register.tsx:accessLine].
 - `[register.tsx:STATS_COMMAND]` is `'subagent-effort-stats'` and `[register.tsx:EVAL_COMMAND]` is `'subagent-effort-eval'` (arguments `[1-5] [dev|holdout]`). Each has a description constant, `[register.tsx:STATS_DESCRIPTION]` and `[register.tsx:EVAL_DESCRIPTION]`.
 - `[register.tsx:DEFAULT_TYPE]` is `'general-purpose'`, used when `subagent_type` is empty.
 - `[register.tsx:ASK_AGAIN]` is `2`, the most times one call is sent back.
@@ -101,7 +101,7 @@ than `register.tsx` is a pure module; the ones that need host access take it inj
 - `[jev.ts:once]`, `[jev.ts:parseBody]`: fetch error messages and response metadata are dropped.
 - `[ledger.ts:decisionLine]`: a ledger line never holds the task, a prompt, an answer, a path or a key. Every field is projected one by one: `tool_use_id`, `agentType`, `jevReason` (and `resolvedModel` on an outcome line, `[ledger.ts:outcome]`) must match `/^[A-Za-z0-9._:-]+$/` within a length cap (80, or 40 for `jevReason`), efforts must be known efforts, and `ts` is kept as the caller passes it.
 - `[ledger.ts:errorClassOf]`: host error text is stored only as its class.
-- `[ledger.ts:appendLine]`: a ledger that cannot be read is never overwritten. Before an append would make the file longer than `ROTATE_AT`, the current file moves to `routes.1.jsonl`. Only one previous generation is kept.
+- `[ledger.ts:appendLine]`: a ledger whose read throws is never overwritten: the append rejects. Before an append would make the file longer than `ROTATE_AT`, the current file moves to `routes.1.jsonl`. Only one previous generation is kept.
 - `[ledger.ts:afterAgentCall]`: a denied call or a permission denial produces no outcome line.
 - `[redact.ts]` is pure, never throws, and uses only regular expressions that run in linear time on hostile input (some quantifiers are open-ended, such as `{16,}`). When in doubt it redacts more.
 
