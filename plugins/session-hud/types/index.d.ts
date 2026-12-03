@@ -9,6 +9,9 @@ export type SessionHudTurn = { before: number; after: number; output: number; co
 /** Where the session works, by name only: the repository (or the folder outside one), the folder within it, the branch and whether it is a linked worktree. */
 export type SessionHudWorkspace = { repo: string; sub?: string; branch?: string; worktree?: true }
 
+/** The main session's tool counts and the ids of the answered calls already weighed for them, oldest first, at most 1000. */
+export type SessionHudTools = { edits: number; errors: number; countedIds: string[] }
+
 /** Everything the card draws, observed after the fact; a field the host has not reported yet is absent. */
 export type SessionHudCard = {
   /** The model id the main session's last response reported, or the session's model before one. */
@@ -25,7 +28,7 @@ export type SessionHudCard = {
   cacheUsedAt?: number
   /** How long the prompt cache keeps an entry, as the host last reported it (only a model switch reports it); the render falls back to the `cacheTtl` option. */
   cacheTtl?: '5m' | '1h'
-  /** Main-session turns completed since the plugin loaded. */
+  /** Main-session turns completed since the plugin first loaded in the session. */
   turns: number
   limits: SessionHudLimit[]
   /** When the running main-session turn began, in epoch milliseconds; absent between turns. */
@@ -42,13 +45,11 @@ export type SessionHudCard = {
   edits: number
   /** Tool calls of the main session that ended in an error. */
   errors: number
-  /** The ids of the answered tool calls already weighed for `edits` and `errors`, oldest first, at most 1000. */
-  countedIds?: string[]
   /** Where the session works, as git last answered for its directory; absent before the first reading. */
   workspace?: SessionHudWorkspace
 }
 
-/** One next step: the label its checkbox shows and the prompt it puts in the prompt box, both cleaned. */
+/** One next step: the label its button shows and the prompt it puts in the prompt box, both cleaned. */
 export type SessionHudStep = { label: string; prompt: string }
 
 /** The next steps under the card: none, a fork asked after the main turn `turnId`, or the steps it offered. */
@@ -63,9 +64,11 @@ declare module 'claude-code' {
       /** The next steps, when the `nextSteps` option is on. */
       steps: SessionHudSteps
       card: SessionHudCard
+      /** Kept with the conversation (`lasts: 'transcript'`); the card's `edits` and `errors` are a copy of its counts. */
+      tools: SessionHudTools
       /** The clock reading, in epoch milliseconds, the time left and the pace are drawn from. */
       now: number
-      /** The card's colours: `mockup` (the design's fixed colours) under a dark or automatic theme, `theme` (theme keys) under any other. */
+      /** The card's colours: `mockup` (the design's fixed colours) under a dark or automatic theme that is not an ANSI one, `theme` (theme keys) under any other. */
       palette: 'mockup' | 'theme'
     }
   }

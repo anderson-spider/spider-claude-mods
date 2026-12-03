@@ -1,6 +1,6 @@
 import { atom, read, update } from 'claude-code'
 import type { Hook, Register, RenderSurface, Timer } from 'claude-code'
-import type { SessionHudCard, SessionHudStep, SessionHudSteps } from '../types'
+import type { SessionHudCard, SessionHudStep, SessionHudSteps, SessionHudTools } from '../types'
 import { EMPTY, began, cacheUsed, compactedNow, completed, counted, located, measured, stepped, switched, timed, touchedCache, unseen, windowed } from './card'
 import { BRANCH, REV_PARSE, workspaceOf } from './workspace'
 import type { Measured } from './card'
@@ -16,6 +16,9 @@ const card = atom({ plugin: 'session-hud', key: 'card' } as const, EMPTY)
 const nowAtom = atom({ plugin: 'session-hud', key: 'now' } as const, 0)
 const paletteAtom = atom({ plugin: 'session-hud', key: 'palette' } as const, 'theme' as Palette)
 const stepsAtom = atom({ plugin: 'session-hud', key: 'steps' } as const, HIDDEN)
+// The tool counts and the calls behind them, kept with the conversation: a rewind puts back the counts and the ids that stood there.
+const TOOLS = { plugin: 'session-hud', key: 'tools' } as const
+const NO_TOOLS: SessionHudTools = { edits: 0, errors: 0, countedIds: [] }
 
 /** The time left in a window is drawn in minutes: a tick every 30 s keeps it current without redrawing on every second. */
 const TICK_MS = 30_000
@@ -92,19 +95,27 @@ async function prime($: Dollar, held: Held): Promise<void> {
 
 /**
  * The main session's answered tool calls not yet counted, read from the end of its transcript: a successful edit or an
- * error counts once per call. Read at every main step and at the turn's end, after the calls' results are stored, so
+ * error counts once per call. Read at the session's start, at every main step and at the turn's end, after the calls' results are stored, so
  * nothing hooks the calls themselves.
  */
 async function countTools($: Dollar): Promise<void> {
   const uses = (await $.session.messages()).flatMap(message => message.toolUses ?? []).slice(-RECENT_USES)
-  if (!unseen(uses, new Set((await read($, card)).countedIds)).length) return
-  // The counts and the ids behind them change in one write, so no reload and no second reading counts a call twice.
-  await update($, card, current => {
-    const fresh = unseen(uses, new Set(current.countedIds))
-    if (!fresh.length) return current
-    const countedIds = [...(current.countedIds ?? []), ...fresh.map(use => use.tool_use_id)].slice(-COUNTED_MAX)
-    return { ...counted(current, fresh), countedIds }
-  })
+  // The counts and the ids behind them change in one write, made only while the value read still stands, so no reload
+  // and no second reading counts a call twice.
+  let tools = NO_TOOLS
+  for (;;) {
+    const held = await $.state.get(TOOLS)
+    tools = held.value ?? NO_TOOLS
+    const fresh = unseen(uses, new Set(tools.countedIds))
+    if (!fresh.length) break
+    const countedIds = [...tools.countedIds, ...fresh.map(use => use.tool_use_id)].slice(-COUNTED_MAX)
+    tools = { ...counted(tools, fresh), countedIds }
+    if ((await $.state.set(TOOLS, tools, { ifVersion: held.version, lasts: 'transcript' })).isSet) break
+  }
+  // The card shows a copy of the counts, set and never added to: a rewind or a resume that changed them is taken up here.
+  const { edits, errors } = tools
+  const shown = await read($, card)
+  if (shown.edits !== edits || shown.errors !== errors) await update($, card, current => ({ ...current, edits, errors }))
 }
 
 /**
@@ -152,9 +163,10 @@ export const register: Register = (on, options) => {
     const started = await next(e)
     void observe($, async () => { ensureTicker($, held); await prime($, held) })
     void observe($, () => locate($))
+    void observe($, () => countTools($))
     return started
   })
-  // The counted calls stay: their ids are in the card beside the counts, and an id never comes back for another call.
+  // The counted calls stay: their ids are in the `tools` value beside the counts, and an id never comes back for another call.
   on('session.end', {}, ($, e, next) => {
     held.ticker?.cancel()
     held.ticker = undefined

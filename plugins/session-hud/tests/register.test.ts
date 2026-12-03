@@ -106,6 +106,38 @@ test('a step of many parallel calls, each answered in a message of its own, is c
   expect(await drawnOf($)).toContain('80 edits')
 })
 
+test('the counts are kept with the conversation: a rewind puts them back with the calls behind them, and the card follows', async ($, on) => {
+  const { transcript } = world(on)
+  const writes: { value: unknown; lasts?: string }[] = []
+  let rewound: unknown
+  on('state.set', (_$, e, next) => {
+    if (e.key === 'tools') writes.push({ value: e.value, ...(e.lasts ? { lasts: e.lasts } : {}) })
+    return next(e)
+  })
+  // What the host does on a rewind for a value kept with the conversation: the value that stood there is back.
+  on('state.get', async (_$, e, next) => {
+    const got = await next(e)
+    return rewound !== undefined && e.key === 'tools' ? { ...got, value: rewound } as never : got
+  })
+  await start($)
+  await flush()
+  await $.turn.start({ text: 'go', turnId: 't1' } as never)
+  transcript.push({ role: 'assistant', text: '', toolUses: [used('a', 'Edit', 'ok')] })
+  await step($)
+  await flush()
+  transcript.push({ role: 'assistant', text: '', toolUses: [used('b', 'Edit', 'ok'), used('c', 'Bash', 'failed', true)] })
+  await step($)
+  await flush()
+  expect(await drawnOf($)).toContain('2 edits · 1 error')
+  expect(writes).toHaveLength(2)
+  expect(writes.map(write => write.lasts)).toEqual(['transcript', 'transcript'])
+  transcript.pop()
+  rewound = writes[0]!.value
+  await step($)
+  await flush()
+  expect(await drawnOf($)).toContain('1 edit · 0 errors')
+})
+
 test('the card reads only its own state and background work does not make its dot busy', async ($, on) => {
   world(on)
   const plugins: string[] = []
