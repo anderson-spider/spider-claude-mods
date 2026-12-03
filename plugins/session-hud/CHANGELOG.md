@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.16.3 (2026-12-02)
+
+### Bug Fixes
+
+* a step with dozens of parallel calls is counted in full: a reading looks at the newest 500 tool calls, not at the last 50 messages, which the answers alone could fill ([#474](https://github.com/anderson-spider/spider-claude-mods/pull/474))
+
 ## 0.16.2 (2026-12-02)
 
 ### Bug Fixes

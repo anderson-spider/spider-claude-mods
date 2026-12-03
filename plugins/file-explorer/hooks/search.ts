@@ -47,7 +47,7 @@ export function rank(index: readonly string[], query: string, options: SearchOpt
   return scored.slice(0, MAX_HITS).map(one => one.rel)
 }
 
-/** Every file of `files` and each directory above it, once, so directories are found by name too. */
+/** Every file of `files` and each directory above it, once, so directories are found by name too; at most `MAX_INDEX` paths. */
 export function withDirectories(files: readonly string[]): string[] {
   const all = new Set<string>()
   for (const file of files) {
@@ -61,5 +61,5 @@ export function withDirectories(files: readonly string[]): string[] {
       slash = dir.lastIndexOf('/')
     }
   }
-  return [...all]
+  return [...all].slice(0, MAX_INDEX)
 }

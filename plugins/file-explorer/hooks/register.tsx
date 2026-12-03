@@ -391,8 +391,9 @@ async function apply($: Dollar, held: Held, effect: Effect, surface: string): Pr
       held.repo = undefined
       await refreshDirs($, held, true)
       scheduleGit($, held)
-      // The hits shown came from the index just dropped.
-      if (view.mode === 'search') await runSearch($, held, view.query)
+      // The hits shown came from the index just dropped; the view is read again, for what was typed meanwhile.
+      const shown = await read($, viewAtom)
+      if (shown.mode === 'search') await runSearch($, held, shown.query)
       return note($, 'Refreshed.')
     case 'back':
       await update($, viewAtom, ({ preview: _, ...current }): ExplorerView => ({ ...current, mode: 'tree', query: '', hits: [], hitCursor: 0 }))

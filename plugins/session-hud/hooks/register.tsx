@@ -22,10 +22,10 @@ const TICK_MS = 30_000
 /** A git reading that takes longer than this is dropped; the card keeps the last one. */
 const GIT_TIMEOUT_MS = 5_000
 
-/** How far back in the transcript a reading looks for answered tool calls not yet counted: a step's calls are well within it. */
-const RECENT_MESSAGES = 50
-/** The most call ids kept as counted; older ones are far past the window read. */
-const COUNTED_MAX = 1_000
+/** How many of the transcript's newest tool calls a reading looks at for answered ones not yet counted. Calls, not messages: each answer of a step may be a message of its own. */
+const RECENT_USES = 500
+/** The most call ids kept as counted. Twice the calls read: while the transcript only grows, fewer than that many are counted while a counted one is still among those read. */
+const COUNTED_MAX = 2 * RECENT_USES
 
 /** What the module keeps between events: the clock's timers (the card's and the main turn's). */
 type Held = { ticker?: Timer; fast?: Timer }
@@ -96,7 +96,7 @@ async function prime($: Dollar, held: Held): Promise<void> {
  * nothing hooks the calls themselves.
  */
 async function countTools($: Dollar): Promise<void> {
-  const uses = (await $.session.messages()).slice(-RECENT_MESSAGES).flatMap(message => message.toolUses ?? [])
+  const uses = (await $.session.messages()).flatMap(message => message.toolUses ?? []).slice(-RECENT_USES)
   if (!unseen(uses, new Set((await read($, card)).countedIds)).length) return
   // The counts and the ids behind them change in one write, so no reload and no second reading counts a call twice.
   await update($, card, current => {

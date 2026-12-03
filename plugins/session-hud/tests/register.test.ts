@@ -90,6 +90,22 @@ test('main-session edits and errors are counted once each from the transcript, a
   expect(await drawnOf($)).toContain('3 edits · 2 errors')
 })
 
+test('a step of many parallel calls, each answered in a message of its own, is counted in full and only once', async ($, on) => {
+  const { transcript } = world(on)
+  await start($)
+  await flush()
+  await $.turn.start({ text: 'go', turnId: 't1' } as never)
+  const ids = Array.from({ length: 80 }, (_, at) => `p${at}`)
+  transcript.push({ role: 'assistant', text: '', toolUses: ids.map(id => used(id, 'Edit', 'ok')) })
+  for (const _ of ids) transcript.push({ role: 'user', text: '', toolUses: [] })
+  await step($)
+  await flush()
+  expect(await drawnOf($)).toContain('80 edits')
+  await step($)
+  await flush()
+  expect(await drawnOf($)).toContain('80 edits')
+})
+
 test('the card reads only its own state and background work does not make its dot busy', async ($, on) => {
   world(on)
   const plugins: string[] = []
