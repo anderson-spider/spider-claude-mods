@@ -8,7 +8,7 @@
 - `SessionHudTurn = { before; after; output; compacted?: true }` [index.d.ts:SessionHudTurn]
 - `SessionHudWorkspace = { repo: string; sub?; branch?; worktree?: true }` [index.d.ts:SessionHudWorkspace]
 - `SessionHudCard` [index.d.ts:SessionHudCard]:
-  - Optional: `model`, `effort`, `context`, `contextWindow`, `cache`, `cacheUsedAt`, `cacheTtl`, `turnStartedAt`, `lastTurnMs`, `pending`, `compacted` and `workspace`
+  - Optional: `model`, `effort`, `context`, `contextWindow`, `cache`, `cacheUsedAt`, `cacheTtl`, `turnStartedAt`, `lastTurnMs`, `pending`, `compacted`, `countedIds` and `workspace`
   - Required: `turns`, `limits`, `history`, `edits` and `errors`
 - `SessionHudStep = { label: string; prompt: string }` [index.d.ts:SessionHudStep]
 - `SessionHudSteps` is one of `{ kind: 'hidden' }`, `{ kind: 'loading'; turnId: string }` or `{ kind: 'offer'; steps: SessionHudStep[] }` [index.d.ts:SessionHudSteps]

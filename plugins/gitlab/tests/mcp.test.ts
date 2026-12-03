@@ -108,6 +108,14 @@ test('without roots a call goes on with no folder, and a wait beats progress on 
   ])
 })
 
+test('a line that is not JSON is a parse error, and JSON that is no message object is an invalid request', async () => {
+  const out: Record<string, unknown>[] = []
+  const mcp = server({ write: (line) => out.push(JSON.parse(line) as Record<string, unknown>), call: async () => ({ text: '' }) })
+  for (const line of ['{oops', 'null', '7', '"x"', '[]']) await mcp.receive(line)
+  expect(out.map((m) => (m.error as { code: number }).code)).toEqual([-32700, -32600, -32600, -32600, -32600])
+  expect(out.every((m) => m.id === null)).toBe(true)
+})
+
 test('folderOf reads the first file root and nothing else', () => {
   expect(folderOf({ roots: [{ uri: 'file:///a/b%20c' }, { uri: 'file:///d' }] })).toBe('/a/b c')
   for (const bad of [undefined, {}, { roots: [] }, { roots: [{ uri: 'https://x' }] }, { roots: [{}] }]) expect(folderOf(bad)).toBeUndefined()

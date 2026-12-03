@@ -12,7 +12,7 @@ The file-explorer hooks module. `hooks.json` (`{ "modules": ["./register.tsx"] }
 - Hooks registered with `on(...)` [register.tsx:register]:
   - `session.start`: registers the command, clears `editing`, keeps or resets the view, starts the refresh timer when `refreshSeconds > 0` and the age timer when `mtime` is on, auto-opens the pane when `autoOpen` is on
   - `session.end`: cancels the timers, unless its reason is `clear` or `resume`
-  - `command.run` `{ command: 'file-explorer' }`: handles the args `close`, `refresh`, `hidden`, `unpin`, `<folder>` (pins it as the root when it stats as a directory, else only answers `Not a folder: <arg>`), or none; a directory `<folder>` and none open and focus the pane
+  - `command.run` `{ command: 'file-explorer' }`: handles the args `close`, `refresh` (in every mode: drops the search index and the cached repository, lists the shown folders again, schedules a git status, searches again in `search` mode, sets the footer note `Refreshed.` and answers `File explorer refreshed.`), `hidden` (flips `showHidden` in every mode, searches again in `search` mode, and answers `Hidden files shown.` or `Hidden files hidden.`), `unpin`, `<folder>` (pins it as the root when it stats as a directory, else only answers `Not a folder: <arg>`), or none; a directory `<folder>` and none open and focus the pane
   - `classic.SessionStart`: when `repoOf` finds a git dir for the cwd, adds `${gitDir}/index` and `${gitDir}/HEAD` to `watchPaths`
   - `classic.FileChanged`: schedules a git refresh when the changed file is inside the repo's git dir
   - `classic.CwdChanged`: updates the cwd and re-roots an unpinned view

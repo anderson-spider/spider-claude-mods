@@ -66,7 +66,7 @@ Layering:
 
 ### MCP transport
 
-- Invalid JSON gets `-32700` with id `null`; an unknown method with an id gets `-32601`; an unknown tool name gets `-32602`; non-object arguments become `{}` [mcp.ts:server]
+- Invalid JSON gets `-32700` with id `null`; valid JSON that is not an object (`null`, a number, a string, an array) gets `-32600` with id `null`; an unknown method with an id gets `-32601`; an unknown tool name gets `-32602`; non-object arguments become `{}` [mcp.ts:server]
 - A tool that throws is answered by `run`, unlogged, as an `isError` text: an `InputError` message as is, a `GitlabError` through `errorText`, `NoProjectError` as a request to name the project, anything else as `Call to <host> failed: <message>` [run.ts:run]
 - A `call` that rejects (an error `run` did not turn into a reply) is logged to stderr and answered with a generic `isError` text, never a stack [mcp.ts:server]
 - `tools/call` is not awaited, so calls run concurrently [mcp.ts:server]

@@ -45,6 +45,22 @@ test('keys move the cursor, open and close folders, preview a file and come back
   await ui.unmount()
 })
 
+test('/file-explorer hidden and refresh act while a file is previewed, and say what they did', async ($, on) => {
+  world(on, FILES)
+  await start($)
+  const ui = await $.ui.mount(pane())
+  await key(ui, 'G')
+  await key(ui, 'return')
+  expect(await ui.find({ type: 'Markdown' })).toBeDefined()
+  expect(await $.command.run({ command: 'file-explorer', args: 'hidden' } as never)).toEqual({ text: 'Hidden files shown.' })
+  expect(await $.command.run({ command: 'file-explorer', args: 'refresh' } as never)).toEqual({ text: 'File explorer refreshed.' })
+  await ui.press({ key: 'back' })
+  expect(await rows(ui)).toContain('  ◫ .env')
+  expect(await $.command.run({ command: 'file-explorer', args: 'hidden' } as never)).toEqual({ text: 'Hidden files hidden.' })
+  expect(await rows(ui)).toEqual(TOP)
+  await ui.unmount()
+})
+
 test('a click selects a row and opens a folder; a double click on a file previews it', async ($, on) => {
   const w = world(on, FILES)
   await start($)
@@ -202,6 +218,22 @@ test('search finds files in folders never expanded, and Enter on the query revea
   await ui.input({ key: 'query', text: 'util' })
   expect(await cursor(ui)).toBe('src/lib/util.ts')
   expect(await rows(ui)).toContain('    ▾ lib/')
+  await ui.unmount()
+})
+
+test('the hits follow /file-explorer hidden and a refresh that finds a new file', async ($, on) => {
+  const w = world(on, FILES)
+  await start($)
+  const ui = await $.ui.mount(pane())
+  await ui.input({ key: 'query', text: 'env', kind: 'change' })
+  expect(await rows(ui)).toEqual([' No match.'])
+  await $.command.run({ command: 'file-explorer', args: 'hidden' } as never)
+  expect(await rows(ui)).toEqual(['  ◫ .env'])
+  await $.command.run({ command: 'file-explorer', args: 'hidden' } as never)
+  expect(await rows(ui)).toEqual([' No match.'])
+  w.add('envoy.md')
+  await $.command.run({ command: 'file-explorer', args: 'refresh' } as never)
+  expect(await rows(ui)).toEqual(['  ≡ envoy.md'])
   await ui.unmount()
 })
 

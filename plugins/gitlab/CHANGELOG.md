@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.2 (2026-12-02)
+
+### Bug Fixes
+
+* a line of valid JSON that is not a message object (`null`, a number, an array) is answered with `-32600` instead of rejecting inside the server ([#473](https://github.com/anderson-spider/spider-claude-mods/pull/473))
+
 ## 0.9.1 (2026-12-02)
 
 ### Bug Fixes
