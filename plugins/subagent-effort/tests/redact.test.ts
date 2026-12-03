@@ -142,6 +142,23 @@ test('unfinished quoted UNC paths are consumed in linear time without leaking th
   expect(Date.now() - started).toBeLessThan(1500)
 })
 
+test('a long run of blanks under a secret name is scanned once, not retried split by split', () => {
+  const started = Date.now()
+  for (const text of ['password:' + ' '.repeat(160_000) + 'x', 'password:\n' + ' '.repeat(160_000) + '\rx', 'token: |' + ' '.repeat(160_000) + 'x']) redactSecrets(text)
+  expect(Date.now() - started).toBeLessThan(1500)
+  expect(redactSecrets('token: |  \n  abc\n   \n  def\nnext: 1')).toBe('token: [redacted]  \n  [redacted]\nnext: 1')
+})
+
+test('blanks after a connection string name and slashes inside a path are scanned once too', () => {
+  const started = Date.now()
+  redactSecrets('key=' + ' '.repeat(160_000))
+  r('/a' + '/'.repeat(160_000) + 'b')
+  expect(Date.now() - started).toBeLessThan(1500)
+  expect(redactSecrets('Password=  ;Server=x')).toBe('Password= [redacted];Server=x')
+  expect(redactSecrets('Password=  P@ss word;Server=x')).toBe('Password=  [redacted];Server=x')
+  expect(r('see /usr/lib///')).toBe('see <path>')
+})
+
 test('relative flag paths and quoted escapes stay intact while absolute arguments remain masked', () => {
   for (const context of [ctx, { home: '', root: '' }]) {
     const keep = [

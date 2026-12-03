@@ -1,7 +1,7 @@
 # tailscale/hooks
 
 ## Overview
-The Claude Code hooks module of the tailscale plugin. `hooks.json` loads only `./register.tsx`. On `session.start` it registers a read tool and a write tool. The `tool.call` handlers resolve the API key, check the path, and call the Tailscale API through `$.http.fetch`. JSON read responses lose their secret-named fields and can be filtered by `fields`; a body that is not JSON passes through unchanged. `api.ts` and `key.ts` are pure modules with injected fetch, settings and environment access.
+The Claude Code hooks module of the tailscale plugin. `hooks.json` loads only `./register.tsx`. On `session.start` it registers a read tool and a write tool. The `tool.call` handlers resolve the API key, check the path, and call the Tailscale API through `$.http.fetch`. JSON read responses lose their secret-named fields and can be filtered by `fields`; a body that is not JSON is not transformed. The reply carries at most `MAX_CHARS` (60,000) characters of the body. `api.ts` and `key.ts` are pure modules with injected fetch, settings and environment access.
 
 ## Interface
 - `hooks.json`: `{ "modules": ["./register.tsx"] }` [hooks.json:modules]

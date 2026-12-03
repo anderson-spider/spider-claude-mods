@@ -245,8 +245,9 @@ export const register: Register = (on, options) => {
     if (!result.deny) void observe($, () => readWindow($))
     return result
   })
-  // Reads prepared atoms only, never a host; a survey keeps the band, and a failure draws nothing of ours. What draws
-  // beneath (another plugin's band) is always asked and kept under the card, never replaced by it.
+  // Reads prepared atoms, the event and the `cacheTtl` option, never session data from the host; a survey keeps the
+  // band, and a failure draws nothing of ours. What draws beneath (another plugin's band) is always asked and kept
+  // under the card, never replaced by it.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const below = await next(e)
     if (e.props.hasSurvey) return below
