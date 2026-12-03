@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { MAX_HITS, rank, score, withDirectories } from '../hooks/search'
+import { MAX_HITS, MAX_INDEX, rank, score, withDirectories } from '../hooks/search'
 
 const INDEX = ['src/register.tsx', 'src/lib/registry.ts', 'docs/register-notes.md', 'tests/register.test.ts', 'README.md', '.github/ci.yml']
 
@@ -25,4 +25,6 @@ test('hits are held to their limit, and folders join the index once each', () =>
   const big = Array.from({ length: 1000 }, (_, i) => `f/${i}.ts`)
   expect(rank(big, 'ts', { mode: 'fuzzy', showHidden: false })).toHaveLength(MAX_HITS)
   expect(withDirectories(['a/b/c.ts', 'a/b/d.ts', 'e.ts']).sort()).toEqual(['a', 'a/b', 'a/b/c.ts', 'a/b/d.ts', 'e.ts'])
+  // The folders count toward the cap too.
+  expect(withDirectories(Array.from({ length: MAX_INDEX }, (_, at) => `d${at}/x/f.ts`))).toHaveLength(MAX_INDEX)
 })

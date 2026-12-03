@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.7 (2026-12-02)
+
+### Bug Fixes
+
+* the search index holds at most 50,000 paths with the folders counted (it could pass that by a few), and a refresh during a search searches for what the box holds when the folders have been read, not for what it held before ([#474](https://github.com/anderson-spider/spider-claude-mods/pull/474))
+
 ## 0.4.6 (2026-12-02)
 
 ### Bug Fixes
