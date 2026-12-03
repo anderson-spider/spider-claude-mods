@@ -75,7 +75,7 @@ Layering:
 
 ### API and input handling
 
-- Every URL is `https://<host>/api/v4`; project paths go through `encodeURIComponent`; a project-scoped call with no project throws `NoProjectError` [api.ts:gitlab]
+- Every URL the `Api` builds starts with `https://<host>/api/v4` (a redirect hop goes where the response points, see below); project paths go through `encodeURIComponent`; a project-scoped call with no project throws `NoProjectError` [api.ts:gitlab]
 - A non-ok response throws `GitlabError`; its message is cut to 500 chars; `errorText` adds a per-status hint (401, 403 by method, 404, 405/406, 409) [api.ts:errorMessage, errors.ts:hint]
 - Redirects: at most 3 hops; `PRIVATE-TOKEN` is dropped on any hop whose origin differs from the original request's [node.ts:nodeFetch, node.ts:REDIRECTS]
 - `git` runs with a 10 s timeout, `ssh` with 5 s, both with a 1 MiB buffer [node.ts:nodeDeps, node.ts:processRun]

@@ -1,5 +1,6 @@
 // Redaction for text that leaves the machine: paths, secrets and email addresses.
-// Pure and total: it never throws and the same input always gives the same output. Every pattern is linear on hostile
+// Pure: the same input always gives the same output, and it has no throw of its own (a token-shaped run of
+// several MiB can overflow the engine's stack). Every pattern is linear on hostile
 // input (bounded quantifiers, a boundary group instead of a scan from each position), because the text is agent output.
 // Over-redaction is the safe side: a lost word costs the rating little, a leaked credential costs the person a lot.
 
@@ -53,11 +54,15 @@ const NAME = `(?:[\\w.-]{0,80}(?:${SUBSTRING_NAMES})[\\w.-]{0,80}|(?:[\\w.-]{0,4
 
 // Prefixes only: a linear scanner consumes the complete value, with no length cap or quote backtracking.
 const QUOTED_KEY = new RegExp(`(?<!\\\\)(\\\\*)(["'])(${NAME})\\1\\2(\\s*(?:=>|:=|<-|[:=])\\s*)`, 'gi')
-// `NAME: |` or `NAME:` with the secret on the indented lines under it
-const YAML_BLOCK = new RegExp(`(^|[^\\w.-])(${NAME}[ \\t]*:[ \\t]*(?:[|>][-+0-9]{0,3})?[ \\t]*)(\\r?\\n(?:[ \\t]+[^\\r\\n]*(?:\\r?\\n|$)){1,64})`, 'gi')
+// `NAME: |` or `NAME:` with the secret on the indented lines under it. Each run of blanks has one way to match (the
+// blanks after the block mark belong to the mark, and what follows a line's indent starts with a non-blank), so a long
+// run of spaces is not retried split by split.
+const YAML_BLOCK = new RegExp(`(^|[^\\w.-])(${NAME}[ \\t]*:[ \\t]*(?:[|>][-+0-9]{0,3}[ \\t]*)?)(\\r?\\n(?:[ \\t]+(?:[^ \\t\\r\\n][^\\r\\n]*)?(?:\\r?\\n|$)){1,64})`, 'gi')
 // `Server=x;Password=P@ss word;`: after a `;` the value runs to the next `;` (or the line's end), spaces included
 const CONNECTION_AFTER = new RegExp(`(;[ \\t]*)(${NAME}[ \\t]*=[ \\t]*)[^;\\r\\n"']+`, 'gi')
-const CONNECTION_FIRST = new RegExp(`(^|[\\r\\n])([ \\t]*${NAME}[ \\t]*=[ \\t]*)[^;\\r\\n"']+(?=;)`, 'gi')
+// The value starts at its first non-blank (a value of blanks only is its last blank), so the blanks after `=` have one
+// way to match and a long run of them with no `;` on the line is not retried split by split.
+const CONNECTION_FIRST = new RegExp(`(^|[\\r\\n])([ \\t]*${NAME}[ \\t]*=[ \\t]*)(?:[^ \\t;\\r\\n"'][^;\\r\\n"']*|[ \\t])(?=;)`, 'gi')
 const ASSIGNED = new RegExp(`(^|[^\\w.-])(${NAME}[ \\t]*(?::=|<-|=(?!>)|:)[ \\t]*)`, 'gi')
 // `=>` only before a quoted value: bare arrow-function code stays readable.
 const ROCKET = new RegExp(`(^|[^\\w.-])(${NAME}[ \\t]*=>[ \\t]*)(?=["'])`, 'gi')
@@ -193,8 +198,18 @@ export const USER_PLACEHOLDER = '<user>'
 
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
+/**
+ * Without its trailing slashes. A backward scan of the end only: `/\/+$/` would retry a long run of slashes inside the
+ * path from each of them.
+ */
+function trimSlashes(path: string): string {
+  let end = path.length
+  while (end > 0 && path[end - 1] === '/') end--
+  return path.slice(0, end)
+}
+
 function normalizeDir(dir: string): string | undefined {
-  const trimmed = String(dir ?? '').replace(/\/+$/, '')
+  const trimmed = trimSlashes(String(dir ?? ''))
   return trimmed === '' || trimmed === '.' || !trimmed.startsWith('/') ? undefined : trimmed
 }
 
@@ -204,7 +219,7 @@ function normalizeDir(dir: string): string | undefined {
  * is readable, and a slash command is not a file.
  */
 function mapPath(path: string, root: string | undefined, home: string | undefined): string {
-  const bare = path.length > 1 ? path.replace(/\/+$/, '') : path
+  const bare = path.length > 1 ? trimSlashes(path) : path
   if (root !== undefined) {
     if (bare === root) return '.'
     if (bare.startsWith(`${root}/`)) return bare.slice(root.length + 1)

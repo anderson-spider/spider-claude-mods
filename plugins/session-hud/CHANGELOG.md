@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.16.1 (2026-12-02)
+
+### Bug Fixes
+
+* the `ui.render` comment names what the handler reads besides atoms: the event and the `cacheTtl` option ([#472](https://github.com/anderson-spider/spider-claude-mods/pull/472))
+
 ## 0.16.0 (2026-11-17)
 
 ### ⚠ BREAKING CHANGES

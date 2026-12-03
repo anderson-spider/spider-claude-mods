@@ -7,7 +7,7 @@ module, `./register.tsx`, which intercepts every native `Agent` tool call, asks 
 (an external rating API) to rate the task brief (not for a fork, a blank prompt or a call
 that comes back to its cached pick, nor while Jev is off, its breaker is open or its gate
 is full), and refuses a call whose `effort` differs from Jev's pick after the agent type's cap, at most
-`ASK_AGAIN` times per call, telling the model to call again with that effort. It never
+`ASK_AGAIN` times for one rating of the task, telling the model to call again with that effort. It never
 rewrites the call. It also keeps a local JSONL ledger of decisions and outcomes and
 registers two slash commands: one for stats and one for evaluation. Every file other
 than `register.tsx` is a pure module; the ones that need host access take it injected
@@ -26,7 +26,7 @@ than `register.tsx` is a pure module; the ones that need host access take it inj
   - `on('command.run', { command: STATS_COMMAND })`: returns the Jev access status line followed by `formatSummary(summarize(parseLedger(readAll(...))))`, or by `no home directory, so no routing records.` when `HOME` is unset, or by `the routing records could not be read.` when reading or summarizing the records throws; when reading `HOME` throws, the answer is `the routing records could not be read.` alone. The access line itself reads `Jev access in this session: could not be checked.` when resolving the access throws [register.tsx:accessLine].
 - `[register.tsx:STATS_COMMAND]` is `'subagent-effort-stats'` and `[register.tsx:EVAL_COMMAND]` is `'subagent-effort-eval'` (arguments `[1-5] [dev|holdout]`). Each has a description constant, `[register.tsx:STATS_DESCRIPTION]` and `[register.tsx:EVAL_DESCRIPTION]`.
 - `[register.tsx:DEFAULT_TYPE]` is `'general-purpose'`, used when `subagent_type` is empty.
-- `[register.tsx:ASK_AGAIN]` is `2`, the most times one call is sent back.
+- `[register.tsx:ASK_AGAIN]` is `2`, the most refusals that follow one rating of a task.
 - `[register.tsx:askText(effort, cappedFor?)]` builds the refusal text, which names the effort to come again with (Jev's pick after the cap, and the agent type when the cap lowered it) and asks the model to call `Agent` again with the same input.
 
 ### Effort selection (`effort.ts`, `caps.ts`)
@@ -55,7 +55,7 @@ than `register.tsx` is a pure module; the ones that need host access take it inj
 ### Jev client (`jev.ts`)
 
 - `[jev.ts:createJev(io, key, { model, breaker?, gate?, deadlineMs?, holdMs?, answerIds? })]` returns an `AskFn`. Each call that passes the key check, the gate and the breaker (else `config`, `busy` or `breaker`, with no request) sends `POST` to `JEV_URL` (`https://api.typesafe.ai/v1/systemone`) with the headers `Authorization: Bearer <key>` and `Content-Type: application/json`, and the body `{ model, state, questions }`. Whatever the attempts throw is rethrown as a `JevFailure` (`[jev.ts:classifyFailure]`); a throw of the injected `now` or `timer` when the call starts, before that `try`, is not converted.
-- `[jev.ts:createBreaker(now, opts?)]` opens after `BREAKER_FAILURES` (3) failures that count with no success between them (a success resets the count), stays open for `BREAKER_PAUSE_MS` (5 min), then lets one probe through. `[jev.ts:createGate(max = MAX_CONCURRENT)]` caps calls in flight at 4.
+- `[jev.ts:createBreaker(now, opts?)]` opens after `BREAKER_FAILURES` (3) failures that count with no success between them (a success resets the count), stays open until `BREAKER_PAUSE_MS` (5 min) after the last failure counted, then lets one probe through. `[jev.ts:createGate(max = MAX_CONCURRENT)]` caps calls in flight at 4.
 - `[jev.ts:parseBody]` keeps only `answers` and the token counts in `usage`. `[jev.ts:classifyFailure]` maps an error to a `JevFailure` and to whether it counts against the breaker.
 - `[jev.ts:JevFailure]` is the error type. `[jev.ts:JevFailureReason]` is `'http' | 'timeout' | 'network' | 'malformed' | 'breaker' | 'busy' | 'config'`.
 - Constants: `JEV_DEADLINE_MS` (3000), `SLOT_HOLD_MS` (60000), `RETRY_MIN_LEFT_MS` (1000).
@@ -71,7 +71,7 @@ than `register.tsx` is a pure module; the ones that need host access take it inj
 
 ### Redaction (`redact.ts`)
 
-- `[redact.ts:redact(text, { home, root })]` runs `redactSecrets` and then rewrites absolute paths (a plain relative path such as `a/b/c.ts` stays, and a literal `~/a/b` becomes `~/<path>`). A path under the root becomes relative to it, a path under home becomes `~` or `~/<path>`, any other POSIX path of two or more segments becomes `<path>`, and a single-segment one (`/tmp`) stays unless it is glued to a flag (`-I/tmp` becomes `-I<path>`, `[redact.ts:mapAbsolute]`). A Windows drive path (even the single-segment `C:\tmp`) or a UNC path (`\\host\share\f`) becomes `<path>`. The home username becomes `<user>` only when it has 3 or more characters and is not in `GENERIC_USERNAMES`.
+- `[redact.ts:redact(text, { home, root })]` runs `redactSecrets` and then applies its path rules. A POSIX path here is a `/` not followed by a second `/`, with what follows it up to the next whitespace, quote, backtick, `<` or `>` (right after a quote or backtick, or after a flag glued right after one, up to the next quote of that kind that no backslash comes right before, or the line's end, spaces included). The rules apply to it where it starts the text or follows whitespace, a quote, a backtick, `(`, `[`, `{`, `<`, `=`, `,`, `:`, or a flag glued to it in one of those positions; a `file://` that starts a word in front of a `/` is dropped first, so `see file:///usr/lib/x` becomes `see <path>`. After another character (as in `2>/dev/null`, or the `/b/c.ts` of the relative `a/b/c.ts`), and where it starts with `//`, the path rules leave it alone, except that what is left of the root or the home becomes `~/<path>` when no name character continues it. A literal `~/a/b` (a `~/`, a name and a further `/`) that starts the text or follows one of those characters becomes `~/<path>`. Where the rules apply, trailing `.,;:!?)]}` characters and then up to two `:<digits>` groups before them are cut off the path first and stay in place after the result (`[redact.ts:pathEnd]`, so `/usr/lib/x:10:5).` becomes `<path>:10:5).`), and the root itself becomes `.` and a path under it becomes relative to it, the home becomes `~` and a path under it `~/<path>`, any other POSIX path of two or more segments becomes `<path>`, and a single-segment one (`/tmp`) stays unless it is glued to a flag (`-I/tmp` becomes `-I<path>`, `[redact.ts:mapAbsolute]`). A Windows drive path (even the single-segment `C:\tmp`) or a UNC path (`\\host\share\f`) becomes `<path>`. The home username becomes `<user>` only when it has 3 or more characters and is not in `GENERIC_USERNAMES`.
 - `[redact.ts:redactSecrets(text)]` replaces private keys, known token shapes, URL userinfo, auth headers, Bearer and Basic credentials, presigned URL parameters, secret-named assignments and CLI flags with `[redacted]`, and emails with `<email>`.
 - `[redact.ts:head(text, n)]` returns the first `n` characters, adds `…` only when it cut the text, and never splits a surrogate pair.
 - Placeholders: `REDACTED`, `PATH_PLACEHOLDER`, `EMAIL_PLACEHOLDER`, `USER_PLACEHOLDER`. Type: `RedactContext`.
@@ -103,7 +103,7 @@ than `register.tsx` is a pure module; the ones that need host access take it inj
 - `[ledger.ts:errorClassOf]`: host error text is stored only as its class.
 - `[ledger.ts:appendLine]`: a ledger whose read throws is never overwritten: the append rejects. Before an append would make the file longer than `ROTATE_AT`, the current file moves to `routes.1.jsonl`. Only one previous generation is kept.
 - `[ledger.ts:afterAgentCall]`: a denied call or a permission denial produces no outcome line.
-- `[redact.ts]` is pure, never throws, and uses only regular expressions that run in linear time on hostile input (some quantifiers are open-ended, such as `{16,}`). When in doubt it redacts more.
+- `[redact.ts]` is pure, has no `throw` of its own (a run of several MiB that matches one token shape, about 5.4 MiB of `sk-aaa…` on Node 24, overflows the regular expression engine's stack with a `RangeError`), and uses only regular expressions that run in linear time on hostile input (some quantifiers are open-ended, such as `{16,}`). When in doubt it redacts more.
 
 ## Side Effects
 
