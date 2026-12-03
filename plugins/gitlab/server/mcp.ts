@@ -97,6 +97,8 @@ export function server(deps: ServerDeps): Server {
       } catch {
         return send({ id: null, error: { code: -32700, message: 'Parse error' } })
       }
+      // Valid JSON that is no message object (`null`, a number, a batch array) has no id to answer under.
+      if (typeof message !== 'object' || message === null || Array.isArray(message)) return send({ id: null, error: { code: -32600, message: 'Invalid Request' } })
       const { id, method } = message
       // An answer to a request of ours (roots/list).
       if (method === undefined) {

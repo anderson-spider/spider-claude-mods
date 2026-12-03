@@ -81,6 +81,13 @@ test('main-session edits and errors are counted once each from the transcript, a
   await step($)
   await flush()
   expect(await drawnOf($)).toContain('3 edits · 2 errors')
+  // A reload runs `session.end` and `session.start`: the counts stay and the calls behind them are not counted again.
+  await $.session.end({ reason: 'other', sessionId: 's1' } as never)
+  await start($)
+  await flush()
+  await step($)
+  await flush()
+  expect(await drawnOf($)).toContain('3 edits · 2 errors')
 })
 
 test('the card reads only its own state and background work does not make its dot busy', async ($, on) => {

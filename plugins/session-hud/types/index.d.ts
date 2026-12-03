@@ -42,6 +42,8 @@ export type SessionHudCard = {
   edits: number
   /** Tool calls of the main session that ended in an error. */
   errors: number
+  /** The ids of the answered tool calls already weighed for `edits` and `errors`, oldest first, at most 1000. */
+  countedIds?: string[]
   /** Where the session works, as git last answered for its directory; absent before the first reading. */
   workspace?: SessionHudWorkspace
 }

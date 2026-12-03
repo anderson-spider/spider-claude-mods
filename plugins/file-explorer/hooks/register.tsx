@@ -381,7 +381,9 @@ async function apply($: Dollar, held: Held, effect: Effect, surface: string): Pr
     }
     case 'search':
       await update($, viewAtom, (current): ExplorerView => ({ ...current, mode: 'search' }))
-      void ensureIndex($, held, view.root)
+      // A query left from before is searched again: the files or the hidden setting may have changed since.
+      if (view.query) await runSearch($, held, view.query)
+      else void ensureIndex($, held, view.root)
       await $.ui.focus({ requestId: PANE, key: 'query' })
       return
     case 'refresh':
@@ -389,6 +391,8 @@ async function apply($: Dollar, held: Held, effect: Effect, surface: string): Pr
       held.repo = undefined
       await refreshDirs($, held, true)
       scheduleGit($, held)
+      // The hits shown came from the index just dropped.
+      if (view.mode === 'search') await runSearch($, held, view.query)
       return note($, 'Refreshed.')
     case 'back':
       await update($, viewAtom, ({ preview: _, ...current }): ExplorerView => ({ ...current, mode: 'tree', query: '', hits: [], hitCursor: 0 }))
@@ -407,6 +411,7 @@ async function press($: Dollar, held: Held, key: string, surface: string): Promi
   const rows = await currentRows($, held, view)
   const step = navigate(view, rows, key, held.height)
   if (step.view !== view) await update($, viewAtom, () => step.view)
+  if (step.view.mode === 'search' && step.view.showHidden !== view.showHidden) await runSearch($, held, step.view.query)
   if (step.effect) await apply($, held, step.effect, surface)
 }
 
@@ -533,9 +538,16 @@ export const register: Register = (on, options) => {
       await $.ui.close({ id: PANE })
       return { text: 'File explorer closed.' }
     }
-    if (arg === 'refresh' || arg === 'hidden') {
-      await press($, held, arg === 'refresh' ? 'r' : '.', 'terminal')
-      return { text: arg === 'refresh' ? 'File explorer refreshed.' : 'Toggled hidden files.' }
+    // Done here, not as the `r` and `.` keys: a key means something else in a preview or in the search box.
+    if (arg === 'refresh') {
+      await apply($, held, { kind: 'refresh' }, 'terminal')
+      return { text: 'File explorer refreshed.' }
+    }
+    if (arg === 'hidden') {
+      await update($, viewAtom, (view): ExplorerView => ({ ...view, showHidden: !view.showHidden }))
+      const view = await read($, viewAtom)
+      if (view.mode === 'search') await runSearch($, held, view.query)
+      return { text: view.showHidden ? 'Hidden files shown.' : 'Hidden files hidden.' }
     }
     if (arg === 'unpin') {
       // An unpinned tree is already there: setting the root again would close its folders.

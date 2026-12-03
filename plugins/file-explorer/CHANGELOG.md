@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.6 (2026-12-02)
+
+### Bug Fixes
+
+* `/file-explorer refresh` and `/file-explorer hidden` act in every mode, and `hidden` says whether dotfiles are now shown; in a preview they did nothing and still answered as done ([#473](https://github.com/anderson-spider/spider-claude-mods/pull/473))
+* the search hits are searched again after a refresh, after dotfiles are shown or hidden, and when the search is opened with a query left from before; they stayed as found until the next key in the search box ([#473](https://github.com/anderson-spider/spider-claude-mods/pull/473))
+
 ## 0.4.5 (2026-12-02)
 
 ### Bug Fixes

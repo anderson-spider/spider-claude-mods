@@ -27,8 +27,8 @@ const RECENT_MESSAGES = 50
 /** The most call ids kept as counted; older ones are far past the window read. */
 const COUNTED_MAX = 1_000
 
-/** What the module keeps between events: the clock's timers (the card's and the main turn's) and the tool calls already counted. */
-type Held = { ticker?: Timer; fast?: Timer; counted: Set<string> }
+/** What the module keeps between events: the clock's timers (the card's and the main turn's). */
+type Held = { ticker?: Timer; fast?: Timer }
 
 /** The `cacheTtl` option: `5m` or `1h` names the lifetime the card draws until the host reports one; `off` or anything else leaves it to the host. Resolved at render, so a changed option (which reloads the module) shows at once and never overwrites the host's. */
 const ttlOf = (value: unknown): '5m' | '1h' | undefined => (value === '5m' || value === '1h' ? value : undefined)
@@ -95,13 +95,16 @@ async function prime($: Dollar, held: Held): Promise<void> {
  * error counts once per call. Read at every main step and at the turn's end, after the calls' results are stored, so
  * nothing hooks the calls themselves.
  */
-async function countTools($: Dollar, held: Held): Promise<void> {
+async function countTools($: Dollar): Promise<void> {
   const uses = (await $.session.messages()).slice(-RECENT_MESSAGES).flatMap(message => message.toolUses ?? [])
-  const fresh = unseen(uses, held.counted)
-  if (!fresh.length) return
-  for (const use of fresh) held.counted.add(use.tool_use_id)
-  for (const id of held.counted) if (held.counted.size > COUNTED_MAX) held.counted.delete(id)
-  await update($, card, current => counted(current, fresh))
+  if (!unseen(uses, new Set((await read($, card)).countedIds)).length) return
+  // The counts and the ids behind them change in one write, so no reload and no second reading counts a call twice.
+  await update($, card, current => {
+    const fresh = unseen(uses, new Set(current.countedIds))
+    if (!fresh.length) return current
+    const countedIds = [...(current.countedIds ?? []), ...fresh.map(use => use.tool_use_id)].slice(-COUNTED_MAX)
+    return { ...counted(current, fresh), countedIds }
+  })
 }
 
 /**
@@ -140,7 +143,7 @@ async function fill($: Dollar, surface: RenderSurface, i: number): Promise<void>
 }
 
 export const register: Register = (on, options) => {
-  const held: Held = { counted: new Set() }
+  const held: Held = {}
   const ttl = ttlOf((options as Record<string, unknown> | undefined)?.cacheTtl)
   // Off unless set to true: a fork after every main turn costs about one short reply.
   const suggests = (options as Record<string, unknown> | undefined)?.nextSteps === true
@@ -151,12 +154,11 @@ export const register: Register = (on, options) => {
     void observe($, () => locate($))
     return started
   })
-  // A /clear or a resume starts another transcript, so the calls counted in this one are forgotten.
+  // The counted calls stay: their ids are in the card beside the counts, and an id never comes back for another call.
   on('session.end', {}, ($, e, next) => {
     held.ticker?.cancel()
     held.ticker = undefined
     stopFast(held)
-    held.counted.clear()
     return next(e)
   })
   on('session.measure', {}, ($, e, next) => {
@@ -185,7 +187,7 @@ export const register: Register = (on, options) => {
   })
   on('turn.step', {}, async function* ($, e, next) {
     // The calls of the step before this one are answered by now; a subagent's step is not the card's.
-    if (e.agentId === undefined) void observe($, () => countTools($, held))
+    if (e.agentId === undefined) void observe($, () => countTools($))
     const answer = yield* next(e)
     // The step lands before the clock is read, so the turn's completion cannot overtake it.
     if (e.agentId === undefined) {
@@ -203,7 +205,7 @@ export const register: Register = (on, options) => {
       stopFast(held)
       void observe($, async () => { await update($, card, current => completed(current, e.durationMs)) })
       // The last step's calls, when the turn ended on them, are answered by now.
-      void observe($, () => countTools($, held))
+      void observe($, () => countTools($))
       // The turn may have checked out a branch or entered a worktree.
       void observe($, () => locate($))
     }

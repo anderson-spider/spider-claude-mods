@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.16.2 (2026-12-02)
+
+### Bug Fixes
+
+* edits and errors are not counted a second time after a plugin reload or a `session.end`: the ids of the counted calls are kept in the card's state, written together with the counts ([#473](https://github.com/anderson-spider/spider-claude-mods/pull/473))
+
 ## 0.16.1 (2026-12-02)
 
 ### Bug Fixes
