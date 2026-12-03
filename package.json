@@ -14,7 +14,7 @@
     "check": "pnpm validate && pnpm test && pnpm typecheck"
   },
   "devDependencies": {
-    "@anthropic-ai/claude-code": "2.1.322",
+    "@anthropic-ai/claude-code": "2.1.334",
     "@types/node": "^24.19.2",
     "typescript": "7.0.2"
   }

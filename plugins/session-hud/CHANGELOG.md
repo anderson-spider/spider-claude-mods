@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.16.4 (2026-12-02)
+
+### Bug Fixes
+
+* a rewind no longer counts earlier edits and errors a second time: the counts and the ids of the counted calls are kept with the conversation, so a rewind puts back what stood there, and the card shows a copy of them ([#475](https://github.com/anderson-spider/spider-claude-mods/pull/475))
+
 ## 0.16.3 (2026-12-02)
 
 ### Bug Fixes

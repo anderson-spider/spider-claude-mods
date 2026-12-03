@@ -99,8 +99,8 @@ export function unseen(uses: readonly ToolUse[], seen: ReadonlySet<string>): Too
   return [...fresh.values()]
 }
 
-/** Answered main-session tool calls: each error counts, and each edit that did not end in one; anything else leaves the card as it is. */
-export function counted(card: SessionHudCard, uses: readonly ToolUse[]): SessionHudCard {
+/** Answered main-session tool calls: each error counts, and each edit that did not end in one; anything else leaves the tally as it is. */
+export function counted<T extends { edits: number; errors: number }>(card: T, uses: readonly ToolUse[]): T {
   let { edits, errors } = card
   for (const use of uses) {
     if (use.isError === true) errors++

@@ -14,9 +14,9 @@ The Claude Code hooks module of the session-hud plugin. `hooks.json` loads only 
 ## Interface
 - `hooks.json`: `{ "modules": ["./register.tsx"] }` [hooks.json:modules]
 - `register: Register`, called as `(on, options)`. It reads `options.cacheTtl` through `ttlOf` (only `'5m'` or `'1h'`) and enables next steps only when `options.nextSteps === true` [register.tsx:register, register.tsx:ttlOf]
-- State atoms of plugin `session-hud`: `card` (default `EMPTY`), `now` (0), `palette` (`'theme'`) and `steps` (`HIDDEN`) [register.tsx:card, register.tsx:nowAtom, register.tsx:paletteAtom, register.tsx:stepsAtom]
+- State atoms of plugin `session-hud`: `card` (default `EMPTY`), `now` (0), `palette` (`'theme'`), `steps` (`HIDDEN`), and the state value `tools`, read and written through `$.state.get` and `$.state.set` (`NO_TOOLS`, `{ edits: 0, errors: 0, countedIds: [] }`, while unwritten) [register.tsx:card, register.tsx:nowAtom, register.tsx:paletteAtom, register.tsx:stepsAtom, register.tsx:TOOLS, register.tsx:NO_TOOLS]
 - Event handlers [register.tsx:register]:
-  - `session.start`: starts the 30 s ticker if none runs [register.tsx:ensureTicker], then runs `prime` and `locate`
+  - `session.start`: starts the 30 s ticker if none runs [register.tsx:ensureTicker], then starts `prime`, `locate` and a tool count [register.tsx:countTools]
   - `session.end`: cancels the timers
   - `session.measure`: starts the 30 s ticker if none runs, applies `measured` and writes `now`
   - `turn.start`: hides the steps, applies `began` and `timed`, and starts the 1 s clock if none runs [register.tsx:startFast]
@@ -30,6 +30,7 @@ The Claude Code hooks module of the session-hud plugin. `hooks.json` loads only 
   - `ui.render` with `{ component: 'AbovePrompt' }`: draws the card
 - Host calls [register.tsx]:
   - Session: `$.session.usage`, `$.session.model`, `$.session.messages` and `$.session.cwd`
+  - State: `$.state.get` and `$.state.set` for the `tools` value (the atoms go through `read` and `update`)
   - Configuration and commands: `$.config.list` and `$.command.list`
   - Clock and processes: `$.clock.every`, `$.clock.now` and `$.process.run`
   - Model and prompt: `$.model.fork`, `$.prompt.suggest` and `$.prompt.fill`
@@ -69,13 +70,13 @@ The Claude Code hooks module of the session-hud plugin. `hooks.json` loads only 
   - A slash step must name a command from `$.command.list()`; when that list fails, slash steps go unchecked [steps.ts:namesKnownCommand, steps.ts:parseSteps, register.tsx:suggest]
 - A pressed step only fills the prompt box through `$.prompt.fill` and is never sent. Without a composer it is copied through `$.ui.copy` [register.tsx:fill]
 - Each offered step is a `Button` on hotkey `1`..n that calls `fill`; hotkey `0` dismisses. A dismiss, or a step filled or copied, sets `steps` to `HIDDEN` [register.tsx:register, register.tsx:fill]
-- Tool counting reads the newest 500 tool calls of the transcript the host returns (`RECENT_USES`) and counts an answered `tool_use_id` once while the id is in the card's `countedIds`. That list holds at most 1000 ids (`COUNTED_MAX`, twice the calls read; the oldest leave first) and changes in the same `card` write as the counts; the module keeps no copy and `session.end` leaves it alone, so a reload or a `session.end` does not count a call again. The card does not go back with the transcript: after a rewind, a call whose id has left the list and that is again among the newest 500 is counted a second time [register.tsx:countTools]. Edits count successful `Write`, `Edit` and `NotebookEdit` calls, and errors count `isError` [register.tsx:countTools, card.ts:unseen, card.ts:counted]
+- Tool counting reads the newest 500 tool calls of the transcript the host returns (`RECENT_USES`) and counts an answered `tool_use_id` once while the id is in the `countedIds` of the `tools` value. That list holds at most 1000 ids (`COUNTED_MAX`, twice the calls read; the oldest leave first) and changes in the same `tools` write as the counts, a `$.state.set` with `ifVersion` that is tried again from a fresh read when the value changed meanwhile; the module keeps no copy and `session.end` leaves it alone, so a reload or a `session.end` does not count a call again. Each `tools` write asks the host to keep the value with the conversation (`lasts: 'transcript'`), so that a rewind puts back the counts and the ids that stood there. After each reading the card's `edits` and `errors` are set to the `tools` counts when they differ; they are a copy, never added to [register.tsx:countTools, register.tsx:TOOLS]. Edits count successful `Write`, `Edit` and `NotebookEdit` calls, and errors count `isError` [register.tsx:countTools, card.ts:unseen, card.ts:counted]
 - Git output is used only on exit code 0. Git calls time out after 5000 ms [register.tsx:git]
 
 ## Side Effects
 - Runs read-only `git --no-optional-locks` subprocesses (`rev-parse ...` and `branch --show-current`). They run on session start, every 30 s, on main `turn.complete` and on `classic.CwdChanged` [register.tsx:git, register.tsx:locate]
 - Calls `$.model.fork` (a model request that shares the prompt cache) after a qualifying main turn, only when `nextSteps` is true [register.tsx:suggest]
-- Writes the `card`, `now`, `palette` and `steps` atoms through `update`, and holds timers in memory that each `register` call creates [register.tsx:Held, register.tsx:register]
+- Writes the `card`, `now`, `palette` and `steps` atoms through `update` and the `tools` value through `$.state.set` with `lasts: 'transcript'`, and holds timers in memory that each `register` call creates [register.tsx:Held, register.tsx:register]
 - Creates `$.clock.every` timers: the 30 s ticker (from `session.start` or `session.measure`) and the 1 s clock during main turns (from `turn.start`, or from `prime` after a reload mid-turn). The 1 s clock stops on main `turn.complete`; both are cancelled on `session.end` [register.tsx:ensureTicker, register.tsx:startFast, register.tsx:stopFast, register.tsx:prime]
 - Changes the prompt and UI: `$.prompt.suggest` with the first step, `$.prompt.fill`, `$.ui.copy`, `$.ui.toast` [register.tsx:suggest, register.tsx:fill], and debug `$.ui.log` on a failed observation or render [register.tsx:observe, register.tsx:register]
 - No direct disk or network access: all I/O goes through `$` [register.tsx]
